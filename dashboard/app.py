@@ -13,9 +13,11 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 from flask import Flask, redirect, render_template, request
+from markupsafe import escape
 from psycopg.rows import dict_row
 
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://mazout:mazout@localhost:5432/mazout")
+# Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Zurich"))
 
 RANGES = {  # value -> (label, timedelta or None for "all")
@@ -148,10 +150,21 @@ app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago, chf=fmt_chf, date=fmt_d
 
 # --------------------------------------------------------------------------- routes
 
+@app.errorhandler(psycopg.OperationalError)
+def database_unreachable(exc):
+    """Say why, instead of a bare 500 (wrong password, database not started…)."""
+    app.logger.error("Database unreachable: %s", exc)
+    return (f"<h1>Database unreachable</h1><pre>{escape(str(exc).strip())}</pre>"
+            "<p>Check <code>docker compose logs db</code> and the POSTGRES_* values in <code>.env</code>.</p>", 503)
+
+
 @app.get("/healthz")
 def healthz():
-    with psycopg.connect(DATABASE_URL) as conn:
-        conn.execute("SELECT 1")
+    try:
+        with psycopg.connect(DATABASE_URL, connect_timeout=3) as conn:
+            conn.execute("SELECT 1")
+    except psycopg.OperationalError as exc:
+        return {"ok": False, "error": str(exc).strip()}, 503
     return {"ok": True}
 
 

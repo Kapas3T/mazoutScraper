@@ -367,6 +367,7 @@ Tout se règle dans `.env` (chaque variable a une valeur par défaut). Appliquer
 
 ```bash
 docker compose ps                                  # état et santé des services
+curl -I http://127.0.0.1:8080/healthz              # le tableau de bord répond-il ? (adapter le port)
 docker compose logs -f scraper                     # suivre les relevés
 docker compose run --rm scraper python scraper.py --once --dry-run   # test : affiche les offres sans rien enregistrer
 docker compose exec db psql -U mazout mazout       # console SQL
@@ -416,7 +417,12 @@ INFO Next run in 59 min
 | Symptôme                                            | Cause probable                                         | Solution                                                         |
 |-----------------------------------------------------|--------------------------------------------------------|------------------------------------------------------------------|
 | Page « No data yet »                                | premier relevé en cours ou en échec                    | `docker compose logs scraper`                                    |
+| dashboard `(unhealthy)` + scraper qui redémarre (« Up » plus court que « Created ») | la base refuse la connexion : le plus souvent, `POSTGRES_PASSWORD` a changé **après** la création du volume | `curl http://127.0.0.1:$DASHBOARD_PORT/healthz` donne la raison ; remettre l'ancien mot de passe, ou `docker compose down -v` puis `up -d` (efface les données) |
+| mot de passe contenant `$` mal lu                   | Compose interprète `$` dans `.env`                     | l'écrire entre apostrophes : `POSTGRES_PASSWORD='mon$mot'`       |
+| `curl http://mazout-dashboard-1:…` → *Could not resolve host* | les noms de conteneurs ne sont résolus **qu'à l'intérieur** de `mazout_net` ; et le port interne est 8000 | depuis l'hôte : `curl -I http://127.0.0.1:$DASHBOARD_PORT/healthz` |
 | Tableau de bord injoignable depuis un autre PC      | écoute sur `127.0.0.1` (défaut)                        | `DASHBOARD_BIND=0.0.0.0`, ou reverse proxy / tunnel SSH          |
+| *Your kernel does not support memory limit capabilities…* | noyau sans cgroup mémoire (fréquent sur Raspberry Pi) | sans gravité : les limites mémoire sont ignorées. Pour les activer : ajouter `cgroup_enable=memory cgroup_memory=1` à `/boot/firmware/cmdline.txt`, puis redémarrer |
+| `docker ps` affiche `5432/tcp` pour la base         | port **interne** du conteneur, pas publié sur l'hôte   | normal : un port publié s'afficherait `0.0.0.0:5432->5432/tcp`   |
 | `port is already allocated`                         | le port 8080 est pris par un autre service             | changer `DASHBOARD_PORT`                                         |
 | `migrol … attempt 2 failed` partout                 | site modifié ou inaccessible                           | `--dry-run`, puis adapter `sources/migrol.py`                    |
 | `roy failed: no price found on the page`            | page de Roy modifiée                                   | adapter les expressions de `sources/roy.py`                      |

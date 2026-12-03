@@ -28,7 +28,8 @@ QUANTITIES = [int(q) for q in env_list("QUANTITIES", "1500,3000,5000")]
 SOURCES = env_list("SOURCES", ",".join(REGISTRY))
 INTERVAL_MINUTES = int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60"))
 RUN_ON_START = os.getenv("RUN_ON_START", "true").lower() in ("1", "true", "yes")
-DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://mazout:mazout@localhost:5432/mazout")
+# Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
+DATABASE_URL = os.getenv("DATABASE_URL", "")
 
 SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS offers (
