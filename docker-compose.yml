@@ -3,7 +3,9 @@
 #    volume mazout_pgdata); no container_name, so nothing clashes with other projects;
 #  - the three services talk over their own private network "net"; other containers can't reach them;
 #  - only the dashboard publishes a port, on a host address and port you choose;
-#  - memory/CPU limits and log rotation keep the project from starving its neighbours.
+#  - lower CPU priority, memory limits and log rotation keep it from starving its neighbours.
+#    (CPU *priority* via cpu_shares rather than a hard "cpus" cap: hard caps need a kernel feature
+#    that many NAS and Raspberry Pi kernels lack, and Docker then refuses to start the container.)
 # Set COMPOSE_PROJECT_NAME in .env to run a second copy side by side.
 name: mazout
 
@@ -30,9 +32,10 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+    cpu_shares: 1024           # normal priority (the Docker default)
     deploy:
       resources:
-        limits: { cpus: "0.50", memory: 512M }
+        limits: { memory: 512M }
     logging: *logging
 
   scraper:
@@ -61,9 +64,10 @@ services:
       PAUSE_BETWEEN_PAGES_SECONDS: ${PAUSE_BETWEEN_PAGES_SECONDS:-2}
       TZ: Europe/Zurich
     networks: [net]            # outgoing internet access only, no ports
+    cpu_shares: 256            # lowest priority: Chromium yields the CPU to other containers when busy
     deploy:
       resources:
-        limits: { cpus: "1.00", memory: 1G }
+        limits: { memory: 1G }
     logging: *logging
 
   dashboard:
@@ -92,9 +96,10 @@ services:
       interval: 30s
       timeout: 10s
       retries: 3
+    cpu_shares: 512
     deploy:
       resources:
-        limits: { cpus: "0.50", memory: 256M }
+        limits: { memory: 256M }
     logging: *logging
 
 networks:

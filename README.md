@@ -111,7 +111,8 @@ flowchart TB
 | **Aucun `container_name`**                 | noms préfixés par le projet (`mazout-db-1`…) : pas de collision                          |
 | **Base non exposée**                       | Postgres n'est joignable que depuis `mazout_net`                                         |
 | **Un seul port publié**, configurable      | `DASHBOARD_PORT` (défaut 8080) sur `DASHBOARD_BIND` (défaut `127.0.0.1`)                 |
-| **Limites CPU / mémoire**                  | db 0,5 CPU / 512 Mo · scraper 1 CPU / 1 Go · dashboard 0,5 CPU / 256 Mo                  |
+| **Priorité CPU** (`cpu_shares`)            | le scraper (Chromium) passe après les autres conteneurs quand le serveur est chargé ; pas de plafond CPU strict, car il n'est pas supporté par tous les noyaux (NAS, Raspberry Pi) |
+| **Limites mémoire**                        | db 512 Mo · scraper 1 Go · dashboard 256 Mo                                              |
 | **Rotation des journaux**                  | 3 fichiers de 10 Mo maximum par service : le disque ne se remplit pas                    |
 | **Volume nommé** `mazout_pgdata`           | données isolées, supprimées seulement par `docker compose down -v`                       |
 | `COMPOSE_PROJECT_NAME`                     | change le préfixe de tout (conteneurs, réseau, volume) pour lancer une 2ᵉ copie          |
@@ -450,6 +451,7 @@ INFO Next run in 59 min
 | `curl http://mazout-dashboard-1:…` → *Could not resolve host* | les noms de conteneurs ne sont résolus **qu'à l'intérieur** de `mazout_net` ; et le port interne est 8000 | depuis l'hôte : `curl -I http://127.0.0.1:$DASHBOARD_PORT/healthz` |
 | Tableau de bord injoignable depuis un autre PC      | écoute sur `127.0.0.1` (défaut)                        | `DASHBOARD_BIND=0.0.0.0`, ou reverse proxy / tunnel SSH          |
 | *Your kernel does not support memory limit capabilities…* | noyau sans cgroup mémoire (fréquent sur Raspberry Pi) | sans gravité : les limites mémoire sont ignorées. Pour les activer : ajouter `cgroup_enable=memory cgroup_memory=1` à `/boot/firmware/cmdline.txt`, puis redémarrer |
+| *NanoCPUs can not be set… CPU CFS scheduler* au démarrage | un plafond `cpus:` a été ajouté, et le noyau (NAS Synology, certains Raspberry Pi) ne le supporte pas | le retirer ; utiliser `cpu_shares` (priorité) comme dans le fichier fourni |
 | `docker ps` affiche `5432/tcp` pour la base         | port **interne** du conteneur, pas publié sur l'hôte   | normal : un port publié s'afficherait `0.0.0.0:5432->5432/tcp`   |
 | `port is already allocated`                         | le port 8080 est pris par un autre service             | changer `DASHBOARD_PORT`                                         |
 | `migrol … attempt 2 failed` partout                 | site modifié ou inaccessible                           | `--dry-run`, puis adapter `sources/migrol.py`                    |
