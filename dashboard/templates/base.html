@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('site_title') }}{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="{% block body_class %}{% endblock %}">
+<main class="page">
+
+  <nav class="topbar">
+    {% block topbar_left %}
+      <a class="topbar-link" href="{{ url_for('guide') }}">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5a1.5 1.5 0 0 0 0 3H20v-1.5h-2V22H6.5A3.5 3.5 0 0 1 3 18.5v-14A1.5 1.5 0 0 1 4 4.5zM6.5 4a.5.5 0 0 0-.5.5V17.05c.16-.03.33-.05.5-.05H18V4H6.5z"/></svg>
+        {{ t('guide_link') }}
+      </a>
+    {% endblock %}
+    <div class="lang-switch" role="group" aria-label="{{ t('language') }}">
+      {% for code in langs %}
+        <a href="{{ lang_url(code) }}" hreflang="{{ code }}" lang="{{ code }}"
+           {% if code == lang %}class="active" aria-current="true"{% endif %}>{{ code|upper }}</a>
+      {% endfor %}
+    </div>
+  </nav>
+
+  {% block content %}{% endblock %}
+
+  <footer class="footer">
+    <p>
+      {{ t('footer_sources') }}
+      {% if last_any %}
+        {{ t('footer_last', time=last_any|time, ago=last_any|ago) }}
+        {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> {{ t('footer_stale') }}</span>{% endif %}
+      {% endif %}
+    </p>
+    <p>{{ t('footer_coords') }} <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0.</p>
+  </footer>
+</main>
+
+<script id="i18n" type="application/json">{{ js_texts|tojson }}</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,266 @@
+{# Guide d'utilisation, version française. La version anglaise (guide_en.html) suit la même structure. #}
+{% set img = 'guide/' %}
+
+<header class="guide-head">
+  <h1>Guide d'utilisation</h1>
+  <p class="lead">Ce site vous montre combien coûte le mazout près de chez vous et vous aide à comparer
+  les vendeurs avant de commander. Pas besoin de compte ni d'installation : il suffit de l'ouvrir dans
+  votre navigateur, sur ordinateur, tablette ou téléphone.</p>
+</header>
+
+<nav class="guide-toc" aria-label="Sommaire">
+  <strong>Sommaire</strong>
+  <ol>
+    <li><a href="#en-bref">En bref</a></li>
+    <li><a href="#origine">D'où viennent les prix ?</a></li>
+    <li><a href="#tour">Faire le tour de la page</a></li>
+    <li><a href="#localite">Choisir votre localité</a></li>
+    <li><a href="#filtres">Choisir la qualité, la quantité et la période</a></li>
+    <li><a href="#prix">Lire les prix</a></li>
+    <li><a href="#trier">Comparer et trier</a></li>
+    <li><a href="#graphique">Lire le graphique</a></li>
+    <li><a href="#conseils">Conseils pour bien acheter</a></li>
+    <li><a href="#faq">Questions fréquentes</a></li>
+    <li><a href="#lexique">Petit lexique</a></li>
+  </ol>
+</nav>
+
+<section id="en-bref">
+  <h2>1. En bref</h2>
+  <div class="guide-cards">
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
+      <h3>Mis à jour toutes les heures</h3>
+      <p>Un robot consulte chaque heure les sites des vendeurs et note leurs prix.</p>
+    </div>
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
+      <h3>Des prix complets</h3>
+      <p>En francs suisses pour 100 litres, <strong>TVA et livraison comprises</strong>.</p>
+    </div>
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      <h3>Près de chez vous</h3>
+      <p>Choisissez votre localité, la quantité voulue et la qualité de mazout.</p>
+    </div>
+  </div>
+</section>
+
+<section id="origine">
+  <h2>2. D'où viennent les prix ?</h2>
+  <ol class="flow" aria-label="Le trajet d'un prix">
+    <li><span class="flow-step">Sites des vendeurs</span><small>Migrol, Roy Mazout et Diesel</small></li>
+    <li><span class="flow-step">Robot</span><small>passe toutes les heures</small></li>
+    <li><span class="flow-step">Mémoire</span><small>chaque prix est conservé</small></li>
+    <li><span class="flow-step">Cette page</span><small>affiche et compare</small></li>
+  </ol>
+  <p>Les prix viennent directement des sites publics de deux vendeurs :</p>
+  <ul>
+    <li><strong>Migrol</strong>, qui livre dans toute la Suisse et calcule un prix pour chaque numéro postal ;</li>
+    <li><strong>Roy Mazout et Diesel</strong>, qui livre dans un rayon d'environ 50 km autour de Villeret
+      (Jura bernois, région de Neuchâtel et Jura).</li>
+  </ul>
+  <p>Les autres vendeurs ne publient pas leurs prix en ligne : ils n'apparaissent donc pas ici.</p>
+  <p class="callout callout-note"><strong>Important :</strong> les prix affichés sont indicatifs. Le prix
+  définitif est celui que le vendeur vous confirme au moment de la commande.</p>
+</section>
+
+<section id="tour">
+  <h2>3. Faire le tour de la page</h2>
+  <figure class="guide-figure">
+    <img src="{{ url_for('static', filename=img ~ 'overview-fr.png') }}" width="1200" height="1334"
+         alt="La page des prix, avec des numéros sur chacune de ses parties">
+    <figcaption>La page des prix (exemple). Les numéros renvoient à la liste ci-dessous.</figcaption>
+  </figure>
+  <ol class="legend-list">
+    <li><strong>Votre localité.</strong> Cliquez sur le nom en bleu pour en choisir une autre.</li>
+    <li><strong>Le bouton « Près de chez moi ».</strong> Il trouve la localité suivie la plus proche de vous.</li>
+    <li><strong>Les filtres.</strong> La qualité de mazout, la quantité commandée et la période du graphique.</li>
+    <li><strong>Le résumé.</strong> L'offre la moins chère, le nombre d'offres et l'heure du dernier relevé.</li>
+    <li><strong>Les derniers prix.</strong> Un tableau qui compare les vendeurs.</li>
+    <li><strong>Le graphique.</strong> L'évolution des prix dans le temps.</li>
+    <li><strong>Tous les relevés.</strong> L'historique complet de la période choisie.</li>
+    <li><strong>La langue et ce guide.</strong> En haut de chaque page : FR / EN et le lien vers ce guide.</li>
+  </ol>
+</section>
+
+<section id="localite">
+  <h2>4. Choisir votre localité</h2>
+  <h3>Dans la liste</h3>
+  <p>Cliquez sur le nom de la localité en bleu (repère 1), puis choisissez-en une autre. La page se met à
+  jour toute seule : il n'y a pas de bouton à presser.</p>
+
+  <h3>Avec le bouton « Près de chez moi »</h3>
+  <ol class="steps">
+    <li>Cliquez sur <span class="ui">Près de chez moi</span> (repère 2).</li>
+    <li>Votre navigateur demande s'il peut partager votre position. Répondez <strong>Autoriser</strong>.</li>
+    <li>La page affiche la localité suivie la plus proche, avec la distance approximative.</li>
+  </ol>
+  <p>Si vous refusez, ou si votre appareil ne connaît pas sa position, un champ apparaît : tapez votre
+  numéro postal (4 chiffres, par exemple <span class="ui">1003</span>) puis cliquez sur
+  <span class="ui">Trouver la plus proche</span>.</p>
+  <p class="callout callout-tip"><strong>Votre commune n'est pas dans la liste ?</strong> Le site ne suit
+  que certaines localités. Demandez à la personne qui gère le site d'ajouter votre numéro postal. En
+  attendant, choisissez la localité la plus proche : les prix y sont souvent très semblables.</p>
+</section>
+
+<section id="filtres">
+  <h2>5. Choisir la qualité, la quantité et la période</h2>
+
+  <h3>Le produit (la qualité du mazout)</h3>
+  <table class="simple">
+    <thead><tr><th>Produit</th><th>En deux mots</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Eco Plus</strong></td><td>La qualité standard, pauvre en soufre.</td></tr>
+      <tr><td><strong>Greenlife</strong></td><td>La qualité premium, pratiquement sans soufre et pauvre en azote. Un peu plus chère.</td></tr>
+    </tbody>
+  </table>
+  <p>En cas de doute, demandez à votre chauffagiste quelle qualité convient à votre chaudière.</p>
+
+  <h3>La quantité</h3>
+  <p>Plus vous commandez, moins les 100 litres coûtent cher. Exemple réel, relevé le 3 décembre 2026
+  chez Migrol pour Lausanne (Eco Plus) :</p>
+  <div class="qty-bars" role="img" aria-label="1000 litres : 145.09 francs les 100 litres ; 3000 litres : 133.99 ; 6000 litres : 132.26">
+    <div class="qty-row"><span class="qty-label">1000 L</span><span class="qty-bar" style="--w: 100%"></span><span class="qty-value">145.09 CHF / 100 L</span></div>
+    <div class="qty-row"><span class="qty-label">3000 L</span><span class="qty-bar" style="--w: 92.3%"></span><span class="qty-value">133.99 CHF / 100 L</span></div>
+    <div class="qty-row"><span class="qty-label">6000 L</span><span class="qty-bar" style="--w: 91.2%"></span><span class="qty-value">132.26 CHF / 100 L</span></div>
+  </div>
+  <p class="callout callout-tip"><strong>Astuce :</strong> en commandant avec un voisin (livraison
+  groupée), vous atteignez une plus grande quantité et payez souvent moins cher les 100 litres.</p>
+
+  <h3>La période</h3>
+  <p>24 heures, 7 jours, 30 jours, 90 jours ou tout l'historique. La période change seulement le
+  graphique et la liste « Tous les relevés ». Le tableau « Derniers prix » montre toujours le relevé
+  le plus récent.</p>
+</section>
+
+<section id="prix">
+  <h2>6. Lire les prix</h2>
+  <h3>« CHF / 100 L », qu'est-ce que c'est ?</h3>
+  <p>En Suisse, le mazout se vend au prix de <strong>100 litres</strong>. Pour connaître le prix de votre
+  commande, le site fait le calcul pour vous dans la colonne « Total ». Le calcul est simple :</p>
+  <p class="formula">133.99 CHF <span>×</span> 3000 litres <span>÷</span> 100 <span>=</span> <strong>4'019.70 CHF</strong></p>
+
+  <h3>Les colonnes du tableau « Derniers prix »</h3>
+  <dl class="columns">
+    <dt>Vendeur</dt><dd>Le nom du vendeur. Le petit carré de couleur est la couleur de sa courbe dans le graphique.</dd>
+    <dt>CHF / 100 L</dt><dd>Le prix pour 100 litres, TVA et livraison comprises.</dd>
+    <dt>Total pour … L</dt><dd>Le prix de toute la commande, pour la quantité choisie.</dd>
+    <dt>Livraison au plus tard</dt><dd>La date limite de livraison annoncée par le vendeur. Un tiret « — » signifie que le vendeur ne l'indique pas.</dd>
+    <dt>Relevé le</dt><dd>Le jour et l'heure où le robot a lu ce prix.</dd>
+  </dl>
+</section>
+
+<section id="trier">
+  <h2>7. Comparer et trier</h2>
+  <p>Cliquez sur le titre d'une colonne pour classer le tableau selon cette colonne :</p>
+  <ul>
+    <li><strong>▲</strong> : du plus petit au plus grand (le moins cher en premier) ;</li>
+    <li><strong>▼</strong> : du plus grand au plus petit. Cliquez une deuxième fois pour inverser.</li>
+  </ul>
+  <p>Exemples : cliquez sur <span class="ui">Total</span> pour voir l'offre la moins chère en haut, ou
+  sur <span class="ui">Livraison au plus tard</span> pour voir la livraison la plus rapide.</p>
+</section>
+
+<section id="graphique">
+  <h2>8. Lire le graphique</h2>
+  <figure class="guide-figure">
+    <img src="{{ url_for('static', filename=img ~ 'chart-fr.png') }}" width="1018" height="380"
+         alt="Le graphique des prix, avec la bulle d'information qui s'affiche au survol">
+    <figcaption>En passant la souris sur le graphique (ou en le touchant du doigt), une bulle affiche tous les prix de ce moment-là.</figcaption>
+  </figure>
+  <ul>
+    <li>Chaque <strong>courbe de couleur</strong> est un vendeur (même couleur que le carré dans le tableau).</li>
+    <li>Plus la courbe est <strong>haute</strong>, plus le mazout est <strong>cher</strong>.</li>
+    <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.</li>
+    <li>Choisissez <span class="ui">30 jours</span> ou <span class="ui">90 jours</span> pour voir la tendance.</li>
+  </ul>
+</section>
+
+<section id="conseils">
+  <h2>9. Conseils pour bien acheter</h2>
+  <ul class="checklist">
+    <li><strong>Regardez la tendance</strong> sur 30 ou 90 jours avant de commander : les prix changent
+      avec le marché du pétrole, parfois plusieurs fois par jour.</li>
+    <li><strong>Comparez les quantités</strong> : commander plus, ou avec un voisin, fait souvent baisser
+      le prix aux 100 litres.</li>
+    <li><strong>N'attendez pas que la citerne soit vide</strong> : la livraison prend souvent une à trois
+      semaines (voir la colonne « Livraison au plus tard »).</li>
+    <li><strong>Confirmez le prix</strong> au moment de commander : c'est le prix du vendeur qui compte.</li>
+  </ul>
+  <p>Ce site ne vend rien. Pour commander, rendez-vous chez le vendeur :
+  <a href="https://www.migrol.ch/fr/chauffage-chaleur/acheter-combustibles/mazout/" rel="noopener">Migrol</a> ·
+  <a href="https://www.roy-mazout-diesel.ch/prix-mazout.php" rel="noopener">Roy Mazout et Diesel</a>.</p>
+</section>
+
+<section id="faq">
+  <h2>10. Questions fréquentes</h2>
+  <details>
+    <summary>Puis-je commander directement sur ce site ?</summary>
+    <p>Non. Ce site sert uniquement à comparer. Pour commander, utilisez le site ou le téléphone du vendeur
+    (liens au point 9).</p>
+  </details>
+  <details>
+    <summary>Les prix affichés sont-ils garantis ?</summary>
+    <p>Non, ils sont indicatifs. Ils reflètent ce que le vendeur affichait sur son site au moment du relevé.
+    Le prix final vous est confirmé par le vendeur lors de la commande.</p>
+  </details>
+  <details>
+    <summary>Pourquoi ne vois-je qu'un seul vendeur pour ma localité ?</summary>
+    <p>Seuls deux vendeurs publient leurs prix en ligne. Roy Mazout et Diesel ne livre qu'autour de Villeret :
+    à Lausanne ou Genève, par exemple, seul Migrol apparaît.</p>
+  </details>
+  <details>
+    <summary>Ma commune n'est pas dans la liste. Que faire ?</summary>
+    <p>Demandez à la personne qui gère ce site d'ajouter votre numéro postal. En attendant, choisissez la
+    localité la plus proche, ou utilisez le bouton « Près de chez moi ».</p>
+  </details>
+  <details>
+    <summary>À quelle fréquence les prix sont-ils mis à jour ?</summary>
+    <p>Toutes les heures, à l'heure pile. L'heure du dernier relevé est indiquée dans le résumé (repère 4)
+    et en bas de la page.</p>
+  </details>
+  <details>
+    <summary>Pourquoi le prix change-t-il d'une heure à l'autre ?</summary>
+    <p>Le prix du mazout suit le marché mondial du pétrole et le cours du franc face au dollar. Les vendeurs
+    adaptent leurs prix parfois plusieurs fois par jour.</p>
+  </details>
+  <details>
+    <summary>Le bouton « Près de chez moi » ne fonctionne pas.</summary>
+    <p>Votre navigateur a peut-être refusé de partager votre position. Tapez simplement votre numéro postal
+    dans le champ qui apparaît. Vous pouvez aussi autoriser la position dans les réglages de votre
+    navigateur (icône à gauche de l'adresse du site).</p>
+  </details>
+  <details>
+    <summary>Que fait le site de ma position ?</summary>
+    <p>Votre position, arrondie à environ 1 km, sert uniquement à trouver la localité la plus proche. Ce site
+    ne la conserve pas. Le seul cookie utilisé retient votre langue (FR ou EN).</p>
+  </details>
+  <details>
+    <summary>Que signifie le tiret « — » dans le tableau ?</summary>
+    <p>L'information n'est pas donnée par le vendeur. Par exemple, Roy Mazout et Diesel n'indique pas de date
+    de livraison sur son site.</p>
+  </details>
+  <details>
+    <summary>Un message ⚠ dit que les données ont plus de 2 heures.</summary>
+    <p>Le robot n'a pas pu relever les prix récemment. Les prix affichés sont peut-être dépassés. Prévenez la
+    personne qui gère ce site.</p>
+  </details>
+</section>
+
+<section id="lexique">
+  <h2>11. Petit lexique</h2>
+  <dl class="glossary">
+    <dt>NPA</dt><dd>Numéro postal d'acheminement : le code postal suisse à 4 chiffres (par exemple 2000 pour Neuchâtel).</dd>
+    <dt>CHF / 100 L</dt><dd>Le prix en francs suisses pour 100 litres de mazout.</dd>
+    <dt>TVA comprise</dt><dd>La taxe sur la valeur ajoutée est déjà incluse dans le prix affiché.</dd>
+    <dt>Eco Plus</dt><dd>La qualité de mazout standard, pauvre en soufre.</dd>
+    <dt>Greenlife</dt><dd>La qualité premium, pratiquement sans soufre et pauvre en azote.</dd>
+    <dt>Relevé</dt><dd>Le moment où le robot a lu les prix sur le site d'un vendeur.</dd>
+    <dt>Localité suivie</dt><dd>Une localité pour laquelle le site relève les prix. Seules ces localités apparaissent dans la liste.</dd>
+    <dt>Livraison groupée</dt><dd>Une commande passée à plusieurs (voisins, immeuble) pour obtenir un meilleur prix.</dd>
+  </dl>
+</section>
+
+<p class="guide-end">Une question ou un problème ? Contactez la personne qui gère ce site.
+<a href="#">Revenir en haut ↑</a></p>

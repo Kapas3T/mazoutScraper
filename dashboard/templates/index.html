@@ -1,26 +1,21 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mazout prices{% if location %} · {{ location.label }}{% endif %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
-<body>
-<main class="page">
+{% extends "base.html" %}
 
+{% block title %}{{ t('site_title') }}{% if location %} · {{ location.label }}{% endif %}{% endblock %}
+
+{% block content %}
 {% if empty %}
-  <header class="hero"><h1 class="hero-title">Mazout prices</h1></header>
+  <header class="hero"><h1 class="hero-title">{{ t('site_title') }}</h1></header>
   <section class="card empty-state">
-    <h2>No data yet</h2>
-    <p>The scraper runs once at start-up and then every hour. Refresh this page in a minute or two.</p>
+    <h2>{{ t('empty_title') }}</h2>
+    <p>{{ t('empty_text') }}</p>
   </section>
 {% else %}
 
   <header class="hero">
     <form id="filters" method="get" action="/">
+      <input type="hidden" name="lang" value="{{ lang }}">
       <div class="hero-row">
-        <h1 class="hero-title"><label for="location">Mazout prices in</label></h1>
+        <h1 class="hero-title"><label for="location">{{ t('title_in') }}</label></h1>
         <div class="location-picker">
           <select id="location" name="location" class="location-select" data-autosubmit>
             {% for loc in locations %}
@@ -28,76 +23,77 @@
             {% endfor %}
           </select>
           <button type="button" id="near-me" class="near-btn">
-            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg> Near me
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg> {{ t('near_me') }}
           </button>
         </div>
       </div>
 
       {% if near_km %}
         <p class="notice notice-ok" role="status">
-          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg> <strong>{{ location.label }}</strong> is the closest scraped location to you (about {{ near_km }} km).
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+          <strong>{{ location.label }}</strong> {{ t('near_ok_close') if near_km == '0' else t('near_ok', km=near_km) }}
         </p>
       {% elif near_error == 'unknown' %}
-        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> That doesn't look like a Swiss postcode (NPA).</p>
+        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> {{ t('near_err_unknown') }}</p>
       {% elif near_error == 'none' %}
-        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> None of the scraped locations has known coordinates.</p>
+        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> {{ t('near_err_none') }}</p>
       {% endif %}
 
       <div class="filter-row">
         <label class="field">
-          <span class="field-label">Product</span>
+          <span class="field-label">{{ t('product') }}</span>
           <select name="product" data-autosubmit>
             {% for p in products %}<option {% if p == product %}selected{% endif %}>{{ p }}</option>{% endfor %}
           </select>
         </label>
         <label class="field">
-          <span class="field-label">Quantity</span>
+          <span class="field-label">{{ t('quantity') }}</span>
           <select name="quantity" data-autosubmit>
             {% for q in quantities %}<option value="{{ q }}" {% if q == quantity %}selected{% endif %}>{{ q }} L</option>{% endfor %}
           </select>
         </label>
         <fieldset class="field segmented">
-          <legend class="field-label">Period</legend>
+          <legend class="field-label">{{ t('period') }}</legend>
           <div class="segments">
-            {% for key, (label, _) in ranges.items() %}
+            {% for key in ranges %}
               <label class="segment">
                 <input type="radio" name="range" value="{{ key }}" {% if key == range_key %}checked{% endif %} data-autosubmit>
-                <span>{{ label }}</span>
+                <span>{{ t('range_' ~ key) }}</span>
               </label>
             {% endfor %}
           </div>
         </fieldset>
-        <noscript><button type="submit" class="apply-btn">Apply</button></noscript>
+        <noscript><button type="submit" class="apply-btn">{{ t('apply') }}</button></noscript>
       </div>
     </form>
 
     <form id="near-fallback" class="near-fallback" method="get" action="/" hidden>
       <span id="near-msg" class="near-msg"></span>
       <label class="field inline">
-        <span class="field-label">Your postcode (NPA)</span>
-        <input name="near" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 1003" required>
+        <span class="field-label">{{ t('your_npa') }}</span>
+        <input name="near" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="{{ t('npa_placeholder') }}" required>
       </label>
       <input type="hidden" name="product" value="{{ product }}">
       <input type="hidden" name="quantity" value="{{ quantity }}">
       <input type="hidden" name="range" value="{{ range_key }}">
-      <button type="submit" class="near-btn">Find closest</button>
+      <button type="submit" class="near-btn">{{ t('find_closest') }}</button>
     </form>
   </header>
 
   {% if latest %}
-  <section class="tiles" aria-label="Summary">
+  <section class="tiles" aria-label="{{ t('summary') }}">
     <div class="tile">
-      <div class="tile-label">Cheapest now</div>
+      <div class="tile-label">{{ t('cheapest_now') }}</div>
       <div class="tile-value">{{ latest[0].price_chf_100l|chf }} <span class="unit">CHF / 100 L</span></div>
       <div class="tile-sub">{{ latest[0].vendor }}</div>
     </div>
     <div class="tile">
-      <div class="tile-label">Offers</div>
+      <div class="tile-label">{{ t('offers') }}</div>
       <div class="tile-value">{{ latest|length }}</div>
-      <div class="tile-sub">for {{ quantity }} L of {{ product }} in {{ location.label }}</div>
+      <div class="tile-sub">{{ t('offers_sub', qty=quantity, product=product, place=location.label) }}</div>
     </div>
     <div class="tile">
-      <div class="tile-label">Last measured</div>
+      <div class="tile-label">{{ t('last_measured') }}</div>
       <div class="tile-value">{{ latest[0].scraped_at|time('time') }}</div>
       <div class="tile-sub">{{ latest[0].scraped_at|time('date') }} · {{ latest[0].scraped_at|ago }}</div>
     </div>
@@ -106,19 +102,19 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>Latest prices</h2>
-      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · VAT and delivery included</p>
+      <h2>{{ t('latest_prices') }}</h2>
+      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · {{ t('vat_incl') }}</p>
     </div>
     {% if latest %}
     <div class="table-wrap">
       <table class="sortable" id="latest-table">
         <thead>
           <tr>
-            <th aria-sort="none"><button type="button" data-type="text">Vendor</button></th>
-            <th class="num" aria-sort="ascending"><button type="button" data-type="num">CHF / 100 L</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Total for {{ quantity }} L</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery by</button></th>
-            <th aria-sort="none"><button type="button" data-type="num">Measured at</button></th>
+            <th aria-sort="none"><button type="button" data-type="text">{{ t('vendor') }}</button></th>
+            <th class="num" aria-sort="ascending"><button type="button" data-type="num">{{ t('price_100l') }}</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('total_for', qty=quantity) }}</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('delivery_by') }}</button></th>
+            <th aria-sort="none"><button type="button" data-type="num">{{ t('measured_at') }}</button></th>
           </tr>
         </thead>
         <tbody>
@@ -138,32 +134,34 @@
       </table>
     </div>
     {% else %}
-      <p class="muted">No offers in the latest measurement for this product and quantity.</p>
+      <p class="muted">{{ t('no_offers') }}</p>
     {% endif %}
   </section>
 
   <section class="card">
     <div class="card-head">
-      <h2>Price per 100 litres over time</h2>
-      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · last {{ ranges[range_key][0]|lower }}</p>
+      <h2>{{ t('chart_title') }}</h2>
+      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · {{ t('period_' ~ range_key) }}</p>
     </div>
     {% if chart.series %}
       <div class="chart-box">
-        <canvas id="price-chart" role="img"
-                aria-label="Line chart of the price per 100 litres for each vendor over time. The same data is in the tables on this page."></canvas>
+        <canvas id="price-chart" role="img" aria-label="{{ t('chart_aria') }}"></canvas>
       </div>
-      <p id="chart-fallback" class="muted" hidden>The chart library could not be loaded. The tables on this page hold the same data.</p>
+      <p id="chart-fallback" class="muted" hidden>{{ t('chart_fallback') }}</p>
     {% else %}
-      <p class="muted">No measurements in this period.</p>
+      <p class="muted">{{ t('no_measurements') }}</p>
     {% endif %}
   </section>
 
   <section class="card">
     <div class="card-head">
-      <h2>All measurements</h2>
+      <h2>{{ t('all_measurements') }}</h2>
       <p class="sub">
-        {% if history_total > history|length %}Latest {{ history|length }} of {{ history_total }}{% else %}{{ history_total }}{% endif %}
-        rows in the last {{ ranges[range_key][0]|lower }}
+        {% if history_total > history|length %}
+          {{ t('rows_partial', shown=history|length, total=history_total, period=t('period_' ~ range_key)) }}
+        {% else %}
+          {{ t('rows_all', total=history_total, period=t('period_' ~ range_key)) }}
+        {% endif %}
       </p>
     </div>
     {% if history %}
@@ -171,11 +169,11 @@
       <table class="sortable" id="history-table">
         <thead>
           <tr>
-            <th aria-sort="descending"><button type="button" data-type="num">Measured at</button></th>
-            <th aria-sort="none"><button type="button" data-type="text">Vendor</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">CHF / 100 L</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Total</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery by</button></th>
+            <th aria-sort="descending"><button type="button" data-type="num">{{ t('measured_at') }}</button></th>
+            <th aria-sort="none"><button type="button" data-type="text">{{ t('vendor') }}</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('price_100l') }}</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('total') }}</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('delivery_by') }}</button></th>
           </tr>
         </thead>
         <tbody>
@@ -196,22 +194,11 @@
 
   <script id="chart-data" type="application/json">{{ chart|tojson }}</script>
 {% endif %}
+{% endblock %}
 
-  <footer class="footer">
-    <p>
-      Prices from the vendors' public websites (Migrol, Roy Mazout et Diesel), VAT and delivery included, collected every hour.
-      {% if last_any %}
-        Last data received {{ last_any|time }} ({{ last_any|ago }}).
-        {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> That is over 2 hours ago: check the scraper logs.</span>{% endif %}
-      {% endif %}
-    </p>
-    <p>Postal-code coordinates: <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0.</p>
-  </footer>
-</main>
-
+{% block scripts %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.6.2/dist/chart.umd.min.js"
         integrity="sha384-wFIO1nJgUOP2XDesMi2Xqyej8+jLnzOfBrJbdvz7Pp+UI88xOiL08fKFupi2KqR0"
         crossorigin="anonymous"></script>
 <script src="{{ url_for('static', filename='dashboard.js') }}"></script>
-</body>
-</html>
+{% endblock %}

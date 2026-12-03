@@ -1,6 +1,9 @@
 (() => {
   "use strict";
 
+  // Interface texts in the page's language (filled by the server from i18n.py).
+  const T = JSON.parse(document.getElementById("i18n")?.textContent || "{}");
+
   // ------------------------------------------------------------- filters: apply on change
   const filters = document.getElementById("filters");
   filters?.addEventListener("change", (e) => {
@@ -20,18 +23,18 @@
 
   nearBtn?.addEventListener("click", () => {
     if (!("geolocation" in navigator) || !window.isSecureContext) {
-      askPostalCode("Your browser only shares your location over HTTPS or on localhost. Enter your postcode (NPA) instead:");
+      askPostalCode(T.js_geo_insecure);
       return;
     }
     const label = nearBtn.innerHTML;
     nearBtn.disabled = true;
-    nearBtn.textContent = "Locating…";
+    nearBtn.textContent = T.js_locating;
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         // Two decimals (~1 km) is plenty to pick the nearest postal code.
         const url = new URL(window.location.href);
         url.search = "";
-        for (const name of ["product", "quantity", "range"]) {
+        for (const name of ["product", "quantity", "range", "lang"]) {
           const field = filters.elements[name];
           const value = field instanceof RadioNodeList ? field.value : field?.value;
           if (value) url.searchParams.set(name, value);
@@ -42,9 +45,7 @@
       (err) => {
         nearBtn.disabled = false;
         nearBtn.innerHTML = label;
-        askPostalCode(err.code === err.PERMISSION_DENIED
-          ? "Location access was refused. Enter your postcode (NPA) instead:"
-          : "Your location isn't available right now. Enter your postcode (NPA) instead:");
+        askPostalCode(err.code === err.PERMISSION_DENIED ? T.js_geo_denied : T.js_geo_unavailable);
       },
       { timeout: 10000, maximumAge: 10 * 60 * 1000 },
     );
@@ -132,10 +133,10 @@
     return out;
   };
 
-  const fmtTick = new Intl.DateTimeFormat("en-GB", tickStep < DAY
+  const fmtTick = new Intl.DateTimeFormat(T.locale || "en-GB", tickStep < DAY
     ? { timeZone: data.tz, hour: "2-digit", minute: "2-digit" }
     : { timeZone: data.tz, day: "numeric", month: "short" });
-  const fmtFull = new Intl.DateTimeFormat("en-GB", {
+  const fmtFull = new Intl.DateTimeFormat(T.locale || "en-GB", {
     timeZone: data.tz, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 
@@ -242,7 +243,7 @@
           grace: "8%",
           grid: { color: grid },
           border: { display: false },
-          title: { display: true, text: "CHF per 100 L", color: ink2, font },
+          title: { display: true, text: T.js_y_axis, color: ink2, font },
           ticks: { color: ink2, font, maxTicksLimit: 6, callback: (val) => val.toFixed(2) },
         },
       },

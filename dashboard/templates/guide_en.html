@@ -1,0 +1,264 @@
+{# User guide, English version. Same structure as guide_fr.html. #}
+{% set img = 'guide/' %}
+
+<header class="guide-head">
+  <h1>User guide</h1>
+  <p class="lead">This site shows how much heating oil (mazout) costs near you and helps you compare
+  vendors before you order. No account or installation needed: just open it in your browser, on a
+  computer, tablet or phone.</p>
+</header>
+
+<nav class="guide-toc" aria-label="Contents">
+  <strong>Contents</strong>
+  <ol>
+    <li><a href="#at-a-glance">At a glance</a></li>
+    <li><a href="#origin">Where do the prices come from?</a></li>
+    <li><a href="#tour">A tour of the page</a></li>
+    <li><a href="#location">Choosing your location</a></li>
+    <li><a href="#filters">Choosing the product, quantity and period</a></li>
+    <li><a href="#prices">Reading the prices</a></li>
+    <li><a href="#sorting">Comparing and sorting</a></li>
+    <li><a href="#chart">Reading the chart</a></li>
+    <li><a href="#tips">Tips for buying well</a></li>
+    <li><a href="#faq">Frequently asked questions</a></li>
+    <li><a href="#glossary">Glossary</a></li>
+  </ol>
+</nav>
+
+<section id="at-a-glance">
+  <h2>1. At a glance</h2>
+  <div class="guide-cards">
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
+      <h3>Updated every hour</h3>
+      <p>Every hour, a robot visits the vendors' websites and writes down their prices.</p>
+    </div>
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
+      <h3>All-in prices</h3>
+      <p>In Swiss francs per 100 litres, <strong>VAT and delivery included</strong>.</p>
+    </div>
+    <div class="guide-card">
+      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      <h3>Near you</h3>
+      <p>Pick your location, the quantity you need and the grade of heating oil.</p>
+    </div>
+  </div>
+</section>
+
+<section id="origin">
+  <h2>2. Where do the prices come from?</h2>
+  <ol class="flow" aria-label="The journey of a price">
+    <li><span class="flow-step">Vendor websites</span><small>Migrol, Roy Mazout et Diesel</small></li>
+    <li><span class="flow-step">Robot</span><small>visits every hour</small></li>
+    <li><span class="flow-step">Memory</span><small>every price is kept</small></li>
+    <li><span class="flow-step">This page</span><small>shows and compares</small></li>
+  </ol>
+  <p>The prices come straight from the public websites of two vendors:</p>
+  <ul>
+    <li><strong>Migrol</strong>, which delivers all over Switzerland and quotes a price for each postcode;</li>
+    <li><strong>Roy Mazout et Diesel</strong>, which delivers within about 50 km of Villeret
+      (Bernese Jura, Neuchâtel area and Jura).</li>
+  </ul>
+  <p>Other vendors don't publish their prices online, so they don't appear here.</p>
+  <p class="callout callout-note"><strong>Important:</strong> the prices shown are a guide. The final
+  price is the one the vendor confirms when you order.</p>
+</section>
+
+<section id="tour">
+  <h2>3. A tour of the page</h2>
+  <figure class="guide-figure">
+    <img src="{{ url_for('static', filename=img ~ 'overview-en.png') }}" width="1200" height="1334"
+         alt="The prices page, with numbers on each of its parts">
+    <figcaption>The prices page (example). The numbers match the list below.</figcaption>
+  </figure>
+  <ol class="legend-list">
+    <li><strong>Your location.</strong> Click the blue name to pick another one.</li>
+    <li><strong>The “Near me” button.</strong> It finds the tracked location closest to you.</li>
+    <li><strong>The filters.</strong> The grade of heating oil, the quantity ordered and the period shown in the chart.</li>
+    <li><strong>The summary.</strong> The cheapest offer, the number of offers and the time of the last measurement.</li>
+    <li><strong>The latest prices.</strong> A table comparing the vendors.</li>
+    <li><strong>The chart.</strong> How prices have changed over time.</li>
+    <li><strong>All measurements.</strong> The full history for the chosen period.</li>
+    <li><strong>Language and this guide.</strong> At the top of every page: FR / EN and the link to this guide.</li>
+  </ol>
+</section>
+
+<section id="location">
+  <h2>4. Choosing your location</h2>
+  <h3>From the list</h3>
+  <p>Click the blue location name (marker 1), then pick another one. The page updates by itself:
+  there's no button to press.</p>
+
+  <h3>With the “Near me” button</h3>
+  <ol class="steps">
+    <li>Click <span class="ui">Near me</span> (marker 2).</li>
+    <li>Your browser asks whether it may share your location. Answer <strong>Allow</strong>.</li>
+    <li>The page shows the closest tracked location, with the approximate distance.</li>
+  </ol>
+  <p>If you refuse, or if your device doesn't know its location, a box appears: type your postcode
+  (4 digits, for example <span class="ui">1003</span>) and click <span class="ui">Find closest</span>.</p>
+  <p class="callout callout-tip"><strong>Your town isn't in the list?</strong> The site only tracks
+  some locations. Ask the person who runs the site to add your postcode. Meanwhile, pick the closest
+  location: prices there are often very similar.</p>
+</section>
+
+<section id="filters">
+  <h2>5. Choosing the product, quantity and period</h2>
+
+  <h3>The product (grade of heating oil)</h3>
+  <table class="simple">
+    <thead><tr><th>Product</th><th>In short</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Eco Plus</strong></td><td>The standard grade, low in sulphur.</td></tr>
+      <tr><td><strong>Greenlife</strong></td><td>The premium grade, practically sulphur-free and low in nitrogen. A little more expensive.</td></tr>
+    </tbody>
+  </table>
+  <p>If in doubt, ask your heating engineer which grade suits your boiler.</p>
+
+  <h3>The quantity</h3>
+  <p>The more you order, the less 100 litres cost. A real example, measured on 3 December 2026 at
+  Migrol for Lausanne (Eco Plus):</p>
+  <div class="qty-bars" role="img" aria-label="1000 litres: 145.09 francs per 100 litres; 3000 litres: 133.99; 6000 litres: 132.26">
+    <div class="qty-row"><span class="qty-label">1000 L</span><span class="qty-bar" style="--w: 100%"></span><span class="qty-value">145.09 CHF / 100 L</span></div>
+    <div class="qty-row"><span class="qty-label">3000 L</span><span class="qty-bar" style="--w: 92.3%"></span><span class="qty-value">133.99 CHF / 100 L</span></div>
+    <div class="qty-row"><span class="qty-label">6000 L</span><span class="qty-bar" style="--w: 91.2%"></span><span class="qty-value">132.26 CHF / 100 L</span></div>
+  </div>
+  <p class="callout callout-tip"><strong>Tip:</strong> ordering together with a neighbour (a shared
+  delivery) gets you a larger quantity, and often a lower price per 100 litres.</p>
+
+  <h3>The period</h3>
+  <p>24 hours, 7 days, 30 days, 90 days or the whole history. The period only changes the chart and the
+  “All measurements” list. The “Latest prices” table always shows the most recent measurement.</p>
+</section>
+
+<section id="prices">
+  <h2>6. Reading the prices</h2>
+  <h3>What does “CHF / 100 L” mean?</h3>
+  <p>In Switzerland, heating oil is priced per <strong>100 litres</strong>. The site works out the price of
+  your whole order for you in the “Total” column. The sum is simple:</p>
+  <p class="formula">133.99 CHF <span>×</span> 3000 litres <span>÷</span> 100 <span>=</span> <strong>4'019.70 CHF</strong></p>
+
+  <h3>The columns of the “Latest prices” table</h3>
+  <dl class="columns">
+    <dt>Vendor</dt><dd>The vendor's name. The small coloured square is the colour of its line in the chart.</dd>
+    <dt>CHF / 100 L</dt><dd>The price for 100 litres, VAT and delivery included.</dd>
+    <dt>Total for … L</dt><dd>The price of the whole order, for the chosen quantity.</dd>
+    <dt>Delivery by</dt><dd>The latest delivery date the vendor announces. A dash “—” means the vendor doesn't give one.</dd>
+    <dt>Measured at</dt><dd>The day and time the robot read this price.</dd>
+  </dl>
+</section>
+
+<section id="sorting">
+  <h2>7. Comparing and sorting</h2>
+  <p>Click a column title to sort the table by that column:</p>
+  <ul>
+    <li><strong>▲</strong>: smallest first (the cheapest at the top);</li>
+    <li><strong>▼</strong>: largest first. Click a second time to flip the order.</li>
+  </ul>
+  <p>Examples: click <span class="ui">Total</span> to put the cheapest offer at the top, or
+  <span class="ui">Delivery by</span> to see the fastest delivery.</p>
+</section>
+
+<section id="chart">
+  <h2>8. Reading the chart</h2>
+  <figure class="guide-figure">
+    <img src="{{ url_for('static', filename=img ~ 'chart-en.png') }}" width="1018" height="380"
+         alt="The price chart, with the information bubble shown on hover">
+    <figcaption>Move your mouse over the chart (or touch it with a finger): a bubble shows all the prices at that moment.</figcaption>
+  </figure>
+  <ul>
+    <li>Each <strong>coloured line</strong> is a vendor (same colour as its square in the table).</li>
+    <li>The <strong>higher</strong> the line, the more <strong>expensive</strong> the oil.</li>
+    <li>A <strong>broken line</strong> means the vendor had no offer during that time.</li>
+    <li>Pick <span class="ui">30 days</span> or <span class="ui">90 days</span> to see the trend.</li>
+  </ul>
+</section>
+
+<section id="tips">
+  <h2>9. Tips for buying well</h2>
+  <ul class="checklist">
+    <li><strong>Look at the trend</strong> over 30 or 90 days before ordering: prices follow the oil market
+      and sometimes change several times a day.</li>
+    <li><strong>Compare quantities</strong>: ordering more, or with a neighbour, often lowers the price per
+      100 litres.</li>
+    <li><strong>Don't wait until the tank is empty</strong>: delivery often takes one to three weeks (see the
+      “Delivery by” column).</li>
+    <li><strong>Confirm the price</strong> when you order: the vendor's price is the one that counts.</li>
+  </ul>
+  <p>This site doesn't sell anything. To order, go to the vendor:
+  <a href="https://www.migrol.ch/fr/chauffage-chaleur/acheter-combustibles/mazout/" rel="noopener">Migrol</a> ·
+  <a href="https://www.roy-mazout-diesel.ch/prix-mazout.php" rel="noopener">Roy Mazout et Diesel</a>.</p>
+</section>
+
+<section id="faq">
+  <h2>10. Frequently asked questions</h2>
+  <details>
+    <summary>Can I order directly on this site?</summary>
+    <p>No. This site is only for comparing. To order, use the vendor's website or phone (links in section 9).</p>
+  </details>
+  <details>
+    <summary>Are the prices guaranteed?</summary>
+    <p>No, they are a guide. They show what the vendor displayed on its website at the time of the
+    measurement. The vendor confirms the final price when you order.</p>
+  </details>
+  <details>
+    <summary>Why do I only see one vendor for my location?</summary>
+    <p>Only two vendors publish their prices online. Roy Mazout et Diesel only delivers around Villeret: in
+    Lausanne or Geneva, for example, only Migrol appears.</p>
+  </details>
+  <details>
+    <summary>My town isn't in the list. What can I do?</summary>
+    <p>Ask the person who runs this site to add your postcode. Meanwhile, pick the closest location, or use
+    the “Near me” button.</p>
+  </details>
+  <details>
+    <summary>How often are prices updated?</summary>
+    <p>Every hour, on the hour. The time of the last measurement is shown in the summary (marker 4) and at
+    the bottom of the page.</p>
+  </details>
+  <details>
+    <summary>Why does the price change from one hour to the next?</summary>
+    <p>The price of heating oil follows the world oil market and the franc's exchange rate against the
+    dollar. Vendors adjust their prices, sometimes several times a day.</p>
+  </details>
+  <details>
+    <summary>The “Near me” button doesn't work.</summary>
+    <p>Your browser may have refused to share your location. Just type your postcode in the box that
+    appears. You can also allow location access in your browser's settings (the icon to the left of the
+    site's address).</p>
+  </details>
+  <details>
+    <summary>What does the site do with my location?</summary>
+    <p>Your location, rounded to about 1 km, is only used to find the closest location. This site doesn't
+    keep it. The only cookie used remembers your language (FR or EN).</p>
+  </details>
+  <details>
+    <summary>What does the dash “—” in the table mean?</summary>
+    <p>The vendor doesn't give that information. For example, Roy Mazout et Diesel doesn't show a delivery
+    date on its website.</p>
+  </details>
+  <details>
+    <summary>A ⚠ message says the data is more than 2 hours old.</summary>
+    <p>The robot couldn't collect prices recently, so the prices shown may be out of date. Let the person who
+    runs this site know.</p>
+  </details>
+</section>
+
+<section id="glossary">
+  <h2>11. Glossary</h2>
+  <dl class="glossary">
+    <dt>NPA</dt><dd>The Swiss 4-digit postcode (for example 2000 for Neuchâtel).</dd>
+    <dt>Mazout</dt><dd>The French word used in Switzerland for heating oil.</dd>
+    <dt>CHF / 100 L</dt><dd>The price in Swiss francs for 100 litres of heating oil.</dd>
+    <dt>VAT included</dt><dd>Value added tax is already part of the price shown.</dd>
+    <dt>Eco Plus</dt><dd>The standard grade of heating oil, low in sulphur.</dd>
+    <dt>Greenlife</dt><dd>The premium grade, practically sulphur-free and low in nitrogen.</dd>
+    <dt>Measurement</dt><dd>The moment the robot read the prices on a vendor's website.</dd>
+    <dt>Tracked location</dt><dd>A location the site collects prices for. Only these appear in the list.</dd>
+    <dt>Shared delivery</dt><dd>One order placed by several households (neighbours, a building) to get a better price.</dd>
+  </dl>
+</section>
+
+<p class="guide-end">A question or a problem? Contact the person who runs this site.
+<a href="#">Back to top ↑</a></p>

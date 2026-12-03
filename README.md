@@ -136,9 +136,10 @@ flowchart TB
 │       └── roy.py              # Roy Mazout : simple requête HTTP
 └── dashboard/
     ├── Dockerfile
-    ├── app.py                  # routes, requêtes SQL, logique « Near me »
-    ├── templates/index.html    # page unique (Jinja)
-    └── static/                 # dashboard.js (graphique, tri, géolocalisation), style.css
+    ├── app.py                  # routes, requêtes SQL, choix de la langue, « Près de chez moi »
+    ├── i18n.py                 # tous les textes de l'interface, FR et EN côte à côte
+    ├── templates/              # base.html (cadre commun), index.html (prix), guide*.html (guide)
+    └── static/                 # dashboard.js, style.css, guide/ (illustrations du guide)
 ```
 
 ---
@@ -289,11 +290,11 @@ flowchart TD
     N -- oui --> P["position ou NPA<br/>→ localité relevée la plus proche"]
     P --> X["redirection vers /?location=…&near_km=…"]
     N -- non --> E{"table absente ou vide ?"}
-    E -- oui --> V["page « No data yet »"]
+    E -- oui --> V["page « Pas encore de données »"]
     E -- non --> F["résolution des filtres<br/>valeur par défaut si absente"]
     F --> Q["requêtes SQL :<br/>dernier relevé, historique,<br/>ordre des vendeurs, fraîcheur"]
     Q --> T["rendu Jinja + données du graphique en JSON"]
-    T --> J["dashboard.js : graphique,<br/>tri des colonnes, bouton Near me"]
+    T --> J["dashboard.js : graphique,<br/>tri des colonnes, bouton Près de chez moi"]
 ```
 
 Valeurs par défaut : la localité relevée le plus récemment, le premier produit (`Eco Plus`),
@@ -301,7 +302,7 @@ Valeurs par défaut : la localité relevée le plus récemment, le premier produ
 
 | Zone de la page          | Contenu                                                                                      |
 |--------------------------|----------------------------------------------------------------------------------------------|
-| Titre                    | sélecteur de localité + bouton **Near me**                                                   |
+| Titre                    | sélecteur de localité + bouton **Près de chez moi**                                                   |
 | Filtres                  | produit, quantité, période (24 h, 7 j, 30 j, 90 j, tout), appliqués dès qu'on les change     |
 | Tuiles                   | offre la moins chère, nombre d'offres, heure du dernier relevé                               |
 | *Latest prices*          | dernier relevé ; **cliquer sur un en-tête trie la colonne** (▲/▼)                            |
@@ -309,12 +310,12 @@ Valeurs par défaut : la localité relevée le plus récemment, le premier produ
 | *All measurements*       | toutes les lignes de la période (300 maximum dans le tableau), triables                      |
 | Pied de page             | heure des dernières données ; ⚠ si rien n'est arrivé depuis plus de 2 h                      |
 
-### 8.2 Bouton « Near me »
+### 8.2 Bouton « Près de chez moi »
 
 ```mermaid
 flowchart TD
-    B["Clic sur Near me"] --> S{"HTTPS ou localhost,<br/>et géolocalisation disponible ?"}
-    S -- non --> F["champ « Your postcode (NPA) »"]
+    B["Clic sur Près de chez moi"] --> S{"HTTPS ou localhost,<br/>et géolocalisation disponible ?"}
+    S -- non --> F["champ « Votre NPA »"]
     S -- oui --> G{"autorisation accordée ?"}
     G -- non --> F
     G -- oui --> C["coordonnées arrondies à 0,01°<br/>environ 1 km"]
@@ -322,13 +323,24 @@ flowchart TD
     F --> SV2["GET /?near=2000"]
     SV --> D["serveur : distance vers chaque localité relevée<br/>coordonnées GeoNames embarquées"]
     SV2 --> D
-    D --> OUT["redirection vers la plus proche<br/>« about N km »"]
+    D --> OUT["redirection vers la plus proche<br/>« environ N km »"]
 ```
 
 Aucune position ne quitte votre serveur. Le bouton ne propose que des **NPA déjà relevés** : pour
 couvrir votre commune, ajoutez son NPA à `LOCATIONS`.
 
-### 8.3 Règles du graphique
+### 8.3 Langues et guide d'utilisation
+
+- **FR / EN** en haut de chaque page. Ordre de priorité : le paramètre `?lang=` (mémorisé dans un
+  cookie `lang`), puis ce cookie, puis la langue du navigateur ; français par défaut.
+- Tous les textes, y compris ceux du graphique et des messages de géolocalisation, sont dans
+  `dashboard/i18n.py` : chaque clé contient les deux langues. Une traduction manquante empêche
+  l'application de démarrer (contrôle au chargement).
+- **Guide d'utilisation** pour le grand public : page `/guide` (lien en haut à gauche), bilingue,
+  imprimable. Textes dans `templates/guide_fr.html` et `guide_en.html` ; illustrations (captures
+  d'exemple annotées) dans `static/guide/`.
+
+### 8.4 Règles du graphique
 
 - **Une couleur par vendeur**, selon l'ordre de première apparition dans la localité : un filtre
   ne repeint jamais un vendeur.
@@ -404,7 +416,7 @@ INFO Next run in 59 min
 - **Heures** : stockées en UTC, affichées à l'heure de Zurich.
 - **Pas d'authentification** sur le tableau de bord. Gardez `DASHBOARD_BIND=127.0.0.1` et passez
   par un reverse proxy avec mot de passe (et HTTPS) pour l'ouvrir au-delà du serveur.
-- **Near me** n'utilise la géolocalisation qu'en HTTPS ou sur `localhost` ; sinon il demande le NPA.
+- **Près de chez moi** n'utilise la géolocalisation qu'en HTTPS ou sur `localhost` ; sinon il demande le NPA.
 - **Ancienne version belge** : si un volume existe déjà, son ancienne table `prices` est ignorée.
   `docker compose down -v` repart d'une base propre.
 - **Usage des sites** : relevé horaire, une page à la fois. Consultez les conditions d'utilisation
@@ -416,7 +428,7 @@ INFO Next run in 59 min
 
 | Symptôme                                            | Cause probable                                         | Solution                                                         |
 |-----------------------------------------------------|--------------------------------------------------------|------------------------------------------------------------------|
-| Page « No data yet »                                | premier relevé en cours ou en échec                    | `docker compose logs scraper`                                    |
+| Page « Pas encore de données »                                | premier relevé en cours ou en échec                    | `docker compose logs scraper`                                    |
 | dashboard `(unhealthy)` + scraper qui redémarre (« Up » plus court que « Created ») | la base refuse la connexion : le plus souvent, `POSTGRES_PASSWORD` a changé **après** la création du volume | `curl http://127.0.0.1:$DASHBOARD_PORT/healthz` donne la raison ; remettre l'ancien mot de passe, ou `docker compose down -v` puis `up -d` (efface les données) |
 | mot de passe contenant `$` mal lu                   | Compose interprète `$` dans `.env`                     | l'écrire entre apostrophes : `POSTGRES_PASSWORD='mon$mot'`       |
 | `curl http://mazout-dashboard-1:…` → *Could not resolve host* | les noms de conteneurs ne sont résolus **qu'à l'intérieur** de `mazout_net` ; et le port interne est 8000 | depuis l'hôte : `curl -I http://127.0.0.1:$DASHBOARD_PORT/healthz` |
@@ -449,6 +461,9 @@ flowchart LR
 
 `fetch(locations, quantities, browser)` reçoit la liste des NPA (avec coordonnées) et des
 quantités, et renvoie une liste d'`Offer`. La base et le tableau de bord n'ont pas à changer.
+
+**Modifier un texte de l'interface** : `dashboard/i18n.py` (français et anglais côte à côte), puis
+`docker compose up -d --build`. Pour le guide : `templates/guide_fr.html` et `guide_en.html`.
 
 **Mettre Playwright à jour** : changer la version **à la fois** dans `scraper/requirements.txt`
 et dans le tag d'image de `scraper/Dockerfile`.

@@ -12,20 +12,22 @@ from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import psycopg
-from flask import Flask, redirect, render_template, request
+from flask import Flask, g, redirect, render_template, request
 from markupsafe import escape
 from psycopg.rows import dict_row
+
+from i18n import DEFAULT_LANG, JS_KEYS, JS_LOCALE, LANGS, MONTHS, t as translate
 
 # Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Zurich"))
 
-RANGES = {  # value -> (label, timedelta or None for "all")
-    "24h": ("24 hours", timedelta(hours=24)),
-    "7d": ("7 days", timedelta(days=7)),
-    "30d": ("30 days", timedelta(days=30)),
-    "90d": ("90 days", timedelta(days=90)),
-    "all": ("All", None),
+RANGES = {  # value -> timedelta, or None for "all"; labels live in i18n.py (range_*, period_*)
+    "24h": timedelta(hours=24),
+    "7d": timedelta(days=7),
+    "30d": timedelta(days=30),
+    "90d": timedelta(days=90),
+    "all": None,
 }
 DEFAULT_RANGE = "7d"
 SERIES_SLOTS = 8          # categorical palette size; vendors past this are drawn in neutral grey
@@ -116,11 +118,26 @@ def pick(options: list, wanted, fallback=None):
     return options[0] if options else None
 
 
+# --------------------------------------------------------------------------- language & formatting
+
+def current_lang() -> str:
+    return g.get("lang", DEFAULT_LANG)
+
+
+def _day(d) -> str:
+    """'3 déc. 2026' / '3 Dec 2026' (month names don't depend on the server's locale)."""
+    return f"{d.day} {MONTHS[current_lang()][d.month - 1]} {d.year}"
+
+
 def fmt_time(dt: datetime | None, style: str = "full") -> str:
     if dt is None:
         return "—"
-    formats = {"full": "%d %b %Y, %H:%M", "date": "%d %b %Y", "time": "%H:%M"}
-    return dt.astimezone(TZ).strftime(formats[style])
+    local = dt.astimezone(TZ)
+    if style == "time":
+        return local.strftime("%H:%M")
+    if style == "date":
+        return _day(local)
+    return f"{_day(local)}, {local:%H:%M}"
 
 
 def fmt_chf(value) -> str:
@@ -129,23 +146,61 @@ def fmt_chf(value) -> str:
 
 
 def fmt_date(value) -> str:
-    return "—" if value is None else value.strftime("%d %b %Y")
+    return "—" if value is None else _day(value)
 
 
 def fmt_ago(dt: datetime | None) -> str:
     if dt is None:
         return ""
     minutes = int((datetime.now(timezone.utc) - dt).total_seconds() // 60)
+    lang = current_lang()
     if minutes < 1:
-        return "just now"
+        return translate("ago_now", lang)
     if minutes < 60:
-        return f"{minutes} min ago"
+        return translate("ago_min", lang, n=minutes)
     if minutes < 48 * 60:
-        return f"{minutes // 60} h ago"
-    return f"{minutes // 1440} days ago"
+        return translate("ago_h", lang, n=minutes // 60)
+    return translate("ago_d", lang, n=minutes // 1440)
 
 
 app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago, chf=fmt_chf, date=fmt_date)
+
+
+@app.before_request
+def choose_language():
+    """?lang= wins (and is remembered in a cookie), then the cookie, then the browser's languages."""
+    wanted = request.args.get("lang")
+    if wanted in LANGS:
+        g.lang, g.remember_lang = wanted, True
+    elif request.cookies.get("lang") in LANGS:
+        g.lang = request.cookies["lang"]
+    else:
+        g.lang = request.accept_languages.best_match(LANGS) or DEFAULT_LANG
+
+
+@app.after_request
+def remember_language(response):
+    if g.get("remember_lang"):
+        response.set_cookie("lang", g.lang, max_age=365 * 24 * 3600, samesite="Lax")
+    return response
+
+
+@app.context_processor
+def inject_i18n():
+    lang = current_lang()
+
+    def lang_url(code: str) -> str:
+        args = {k: v for k, v in request.args.items() if k not in ("near", "near_km", "near_error")}
+        args["lang"] = code
+        return f"{request.path}?{urlencode(args)}"
+
+    return {
+        "lang": lang,
+        "langs": LANGS,
+        "t": lambda key, **values: translate(key, lang, **values),
+        "lang_url": lang_url,
+        "js_texts": {"locale": JS_LOCALE[lang], **{k: translate(k, lang) for k in JS_KEYS}},
+    }
 
 
 # --------------------------------------------------------------------------- routes
@@ -154,7 +209,7 @@ app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago, chf=fmt_chf, date=fmt_d
 def database_unreachable(exc):
     """Say why, instead of a bare 500 (wrong password, database not started…)."""
     app.logger.error("Database unreachable: %s", exc)
-    return (f"<h1>Database unreachable</h1><pre>{escape(str(exc).strip())}</pre>"
+    return (f"<h1>{escape(translate('db_unreachable', current_lang()))}</h1><pre>{escape(str(exc).strip())}</pre>"
             "<p>Check <code>docker compose logs db</code> and the POSTGRES_* values in <code>.env</code>.</p>", 503)
 
 
@@ -166,6 +221,11 @@ def healthz():
     except psycopg.OperationalError as exc:
         return {"ok": False, "error": str(exc).strip()}, 503
     return {"ok": True}
+
+
+@app.get("/guide")
+def guide():
+    return render_template("guide.html")
 
 
 @app.get("/")
@@ -211,7 +271,7 @@ def index():
         quantity = pick(quantities, args.get("quantity", type=int), fallback=3000)
 
         range_key = args.get("range") if args.get("range") in RANGES else DEFAULT_RANGE
-        delta = RANGES[range_key][1]
+        delta = RANGES[range_key]
         since = datetime.now(timezone.utc) - delta if delta else None
 
         where = "postal_code=%s AND locality=%s AND product=%s AND quantity_l=%s"
