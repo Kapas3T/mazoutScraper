@@ -1,4 +1,17 @@
+# Built to share a server with other containers:
+#  - every resource is prefixed with the project name (containers mazout-db-1…, network mazout_net,
+#    volume mazout_pgdata); no container_name, so nothing clashes with other projects;
+#  - the three services talk over their own private network "net"; other containers can't reach them;
+#  - only the dashboard publishes a port, on a host address and port you choose;
+#  - memory/CPU limits and log rotation keep the project from starving its neighbours.
+# Set COMPOSE_PROJECT_NAME in .env to run a second copy side by side.
 name: mazout
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
 
 services:
   db:
@@ -8,46 +21,75 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-mazout}
       POSTGRES_USER: ${POSTGRES_USER:-mazout}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mazout}
-      TZ: Europe/Brussels
+      TZ: Europe/Zurich
     volumes:
       - pgdata:/var/lib/postgresql/data
-      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks: [net]            # no "ports": the database is never exposed on the host
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
-      interval: 5s
+      interval: 10s
       timeout: 5s
-      retries: 20
+      retries: 10
+    deploy:
+      resources:
+        limits: { cpus: "0.50", memory: 512M }
+    logging: *logging
 
   scraper:
-    build: ./scraper
+    build:
+      context: .
+      dockerfile: scraper/Dockerfile
     restart: unless-stopped
-    init: true          # reaps the browser's child processes
-    shm_size: 512m      # Chromium needs more than Docker's 64 MB default /dev/shm
+    init: true                 # reaps the browser's child processes
+    shm_size: 512m             # Chromium needs more than Docker's 64 MB default /dev/shm
     depends_on:
       db:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-mazout}:${POSTGRES_PASSWORD:-mazout}@db:5432/${POSTGRES_DB:-mazout}
-      LOCATIONS: ${LOCATIONS:-1000}
-      QUANTITIES: ${QUANTITIES:-500,1000,2000}
-      PRODUCTS: ${PRODUCTS:-}
+      LOCATIONS: ${LOCATIONS:-1003,1201,1700,2000}
+      QUANTITIES: ${QUANTITIES:-1500,3000,5000}
+      SOURCES: ${SOURCES:-migrol,roy}
       SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
       RUN_ON_START: ${RUN_ON_START:-true}
       PAGE_TIMEOUT_SECONDS: ${PAGE_TIMEOUT_SECONDS:-45}
       PAUSE_BETWEEN_PAGES_SECONDS: ${PAUSE_BETWEEN_PAGES_SECONDS:-2}
-      TZ: Europe/Brussels
+      TZ: Europe/Zurich
+    networks: [net]            # outgoing internet access only, no ports
+    deploy:
+      resources:
+        limits: { cpus: "1.00", memory: 1G }
+    logging: *logging
 
   dashboard:
-    build: ./dashboard
+    build:
+      context: .
+      dockerfile: dashboard/Dockerfile
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-mazout}:${POSTGRES_PASSWORD:-mazout}@db:5432/${POSTGRES_DB:-mazout}
-      DISPLAY_TZ: Europe/Brussels
+      DISPLAY_TZ: Europe/Zurich
+    networks: [net]
     ports:
-      - "${DASHBOARD_PORT:-8080}:8000"
+      # 127.0.0.1 = reachable only from the server itself (reverse proxy, SSH tunnel).
+      # Set DASHBOARD_BIND=0.0.0.0 to open it to the network.
+      - "${DASHBOARD_BIND:-127.0.0.1}:${DASHBOARD_PORT:-8080}:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    deploy:
+      resources:
+        limits: { cpus: "0.50", memory: 256M }
+    logging: *logging
+
+networks:
+  net:                         # created as <project>_net; Docker picks a free subnet automatically
+    driver: bridge
 
 volumes:
-  pgdata:
+  pgdata:                      # created as <project>_pgdata

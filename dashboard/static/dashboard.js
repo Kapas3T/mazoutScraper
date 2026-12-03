@@ -20,7 +20,7 @@
 
   nearBtn?.addEventListener("click", () => {
     if (!("geolocation" in navigator) || !window.isSecureContext) {
-      askPostalCode("Your browser only shares your location over HTTPS or on localhost. Enter your postal code instead:");
+      askPostalCode("Your browser only shares your location over HTTPS or on localhost. Enter your postcode (NPA) instead:");
       return;
     }
     const label = nearBtn.innerHTML;
@@ -43,8 +43,8 @@
         nearBtn.disabled = false;
         nearBtn.innerHTML = label;
         askPostalCode(err.code === err.PERMISSION_DENIED
-          ? "Location access was refused. Enter your postal code instead:"
-          : "Your location isn't available right now. Enter your postal code instead:");
+          ? "Location access was refused. Enter your postcode (NPA) instead:"
+          : "Your location isn't available right now. Enter your postcode (NPA) instead:");
       },
       { timeout: 10000, maximumAge: 10 * 60 * 1000 },
     );
@@ -148,7 +148,8 @@
   if (directLabels) {
     const ctx = document.createElement("canvas").getContext("2d");
     ctx.font = `${font.size}px ${font.family}`;
-    labelRoom = 14 + Math.max(...data.series.map((s) => ctx.measureText(shortName(s.vendor)).width));
+    // 8px gap + 10px colour key + text + 8px margin (see endLabels below).
+    labelRoom = 26 + Math.ceil(Math.max(...data.series.map((s) => ctx.measureText(shortName(s.vendor)).width)));
   }
 
   const datasets = data.series.map((s) => {
@@ -241,8 +242,8 @@
           grace: "8%",
           grid: { color: grid },
           border: { display: false },
-          title: { display: true, text: "€ per litre", color: ink2, font },
-          ticks: { color: ink2, font, maxTicksLimit: 6, callback: (val) => val.toFixed(3) },
+          title: { display: true, text: "CHF per 100 L", color: ink2, font },
+          ticks: { color: ink2, font, maxTicksLimit: 6, callback: (val) => val.toFixed(2) },
         },
       },
       plugins: {
@@ -265,7 +266,7 @@
           itemSort: (a, b) => a.parsed.y - b.parsed.y,
           callbacks: {
             title: (items) => (items.length ? fmtFull.format(items[0].parsed.x) : ""),
-            label: (item) => ` ${item.dataset.label}: ${item.parsed.y.toFixed(4)} €/L`,
+            label: (item) => ` ${item.dataset.label}: CHF ${item.parsed.y.toFixed(2)} / 100 L`,
           },
         },
       },

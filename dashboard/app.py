@@ -16,7 +16,7 @@ from flask import Flask, redirect, render_template, request
 from psycopg.rows import dict_row
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://mazout:mazout@localhost:5432/mazout")
-TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Brussels"))
+TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Zurich"))
 
 RANGES = {  # value -> (label, timedelta or None for "all")
     "24h": ("24 hours", timedelta(hours=24)),
@@ -34,10 +34,18 @@ app = Flask(__name__)
 
 # --------------------------------------------------------------------------- postal-code coordinates
 
+def _postal_codes_file() -> Path:
+    here = Path(__file__).resolve().parent
+    for candidate in (here / "data" / "ch_postal_codes.csv", here.parent / "data" / "ch_postal_codes.csv"):
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError("data/ch_postal_codes.csv not found")
+
+
 def load_postal_codes() -> dict[str, list[tuple[str, float, float]]]:
-    """Belgian postal codes -> [(place, lat, lng)], from GeoNames (CC BY 4.0)."""
+    """Swiss postcodes (NPA) -> [(place, lat, lng)], from GeoNames (CC BY 4.0)."""
     table: dict[str, list[tuple[str, float, float]]] = {}
-    with open(Path(__file__).parent / "data" / "be_postal_codes.csv", encoding="utf-8") as f:
+    with open(_postal_codes_file(), encoding="utf-8") as f:
         for row in csv.DictReader(f):
             table.setdefault(row["postal_code"], []).append(
                 (row["place"], float(row["lat"]), float(row["lng"])))
@@ -84,7 +92,7 @@ def location_key(postal_code: str, locality: str) -> str:
 
 def fetch_locations(cur) -> list[dict]:
     cur.execute("""SELECT postal_code, locality, max(scraped_at) AS last_seen
-                   FROM prices GROUP BY postal_code, locality ORDER BY postal_code, locality""")
+                   FROM offers GROUP BY postal_code, locality ORDER BY postal_code, locality""")
     rows = cur.fetchall()
     for r in rows:
         r["key"] = location_key(r["postal_code"], r["locality"])
@@ -113,6 +121,15 @@ def fmt_time(dt: datetime | None, style: str = "full") -> str:
     return dt.astimezone(TZ).strftime(formats[style])
 
 
+def fmt_chf(value) -> str:
+    """Swiss style: 4'092.90"""
+    return "—" if value is None else f"{value:,.2f}".replace(",", "'")
+
+
+def fmt_date(value) -> str:
+    return "—" if value is None else value.strftime("%d %b %Y")
+
+
 def fmt_ago(dt: datetime | None) -> str:
     if dt is None:
         return ""
@@ -126,7 +143,7 @@ def fmt_ago(dt: datetime | None) -> str:
     return f"{minutes // 1440} days ago"
 
 
-app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago)
+app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago, chf=fmt_chf, date=fmt_date)
 
 
 # --------------------------------------------------------------------------- routes
@@ -142,7 +159,10 @@ def healthz():
 def index():
     args = request.args
     with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn, conn.cursor() as cur:
-        locations = fetch_locations(cur)
+        try:
+            locations = fetch_locations(cur)
+        except psycopg.errors.UndefinedTable:      # the scraper creates the table on its first start
+            return render_template("index.html", empty=True, locations=[], ranges=RANGES)
 
         # "Near me": resolve to the closest scraped location, then redirect to a clean URL
         # (so the visitor's position doesn't stay in the address bar or the filter form).
@@ -166,16 +186,16 @@ def index():
         location = by_key.get(args.get("location"), latest_loc)
         pc, loc_name = location["postal_code"], location["locality"]
 
-        cur.execute("SELECT DISTINCT product FROM prices WHERE postal_code=%s AND locality=%s ORDER BY 1",
+        cur.execute("SELECT DISTINCT product FROM offers WHERE postal_code=%s AND locality=%s ORDER BY 1",
                     (pc, loc_name))
         products = [r["product"] for r in cur.fetchall()]
         product = pick(products, args.get("product"))
 
-        cur.execute("""SELECT DISTINCT quantity_l FROM prices
+        cur.execute("""SELECT DISTINCT quantity_l FROM offers
                        WHERE postal_code=%s AND locality=%s AND product=%s ORDER BY 1""",
                     (pc, loc_name, product))
         quantities = [r["quantity_l"] for r in cur.fetchall()]
-        quantity = pick(quantities, args.get("quantity", type=int), fallback=1000)
+        quantity = pick(quantities, args.get("quantity", type=int), fallback=3000)
 
         range_key = args.get("range") if args.get("range") in RANGES else DEFAULT_RANGE
         delta = RANGES[range_key][1]
@@ -184,30 +204,30 @@ def index():
         where = "postal_code=%s AND locality=%s AND product=%s AND quantity_l=%s"
         filt = (pc, loc_name, product, quantity)
 
-        cur.execute(f"""SELECT vendor, price_per_l, total_price, delivery_days, scraped_at
-                        FROM prices
-                        WHERE {where} AND scraped_at = (SELECT max(scraped_at) FROM prices WHERE {where})
-                        ORDER BY price_per_l, vendor""", filt + filt)
+        cur.execute(f"""SELECT vendor, source, price_chf_100l, total_chf, delivery_by, scraped_at
+                        FROM offers
+                        WHERE {where} AND scraped_at = (SELECT max(scraped_at) FROM offers WHERE {where})
+                        ORDER BY price_chf_100l, vendor""", filt + filt)
         latest = cur.fetchall()
 
-        cur.execute(f"""SELECT scraped_at, vendor, price_per_l, total_price, delivery_days
-                        FROM prices
+        cur.execute(f"""SELECT scraped_at, vendor, price_chf_100l, total_chf, delivery_by
+                        FROM offers
                         WHERE {where} AND (%s::timestamptz IS NULL OR scraped_at >= %s)
                         ORDER BY scraped_at""", filt + (since, since))
         history = cur.fetchall()
 
         # Colour follows the vendor, not its rank: slot = order of first appearance at this location.
-        cur.execute("""SELECT vendor FROM prices WHERE postal_code=%s AND locality=%s
+        cur.execute("""SELECT vendor FROM offers WHERE postal_code=%s AND locality=%s
                        GROUP BY vendor ORDER BY min(scraped_at), vendor""", (pc, loc_name))
         slots = {r["vendor"]: i for i, r in enumerate(cur.fetchall())}
 
-        cur.execute("SELECT max(scraped_at) AS t FROM prices")
+        cur.execute("SELECT max(scraped_at) AS t FROM offers")
         last_any = cur.fetchone()["t"]
 
     series: dict[str, list] = {}
     for row in history:
         series.setdefault(row["vendor"], []).append(
-            [int(row["scraped_at"].timestamp() * 1000), float(row["price_per_l"])])
+            [int(row["scraped_at"].timestamp() * 1000), float(row["price_chf_100l"])])
     chart = {
         "series": [
             {"vendor": vendor, "slot": slots[vendor] if slots[vendor] < SERIES_SLOTS else None, "points": pts}

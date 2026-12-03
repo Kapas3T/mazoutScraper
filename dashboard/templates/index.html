@@ -38,7 +38,7 @@
           <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg> <strong>{{ location.label }}</strong> is the closest scraped location to you (about {{ near_km }} km).
         </p>
       {% elif near_error == 'unknown' %}
-        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> That doesn't look like a Belgian postal code.</p>
+        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> That doesn't look like a Swiss postcode (NPA).</p>
       {% elif near_error == 'none' %}
         <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> None of the scraped locations has known coordinates.</p>
       {% endif %}
@@ -74,8 +74,8 @@
     <form id="near-fallback" class="near-fallback" method="get" action="/" hidden>
       <span id="near-msg" class="near-msg"></span>
       <label class="field inline">
-        <span class="field-label">Your postal code</span>
-        <input name="near" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 4000" required>
+        <span class="field-label">Your postcode (NPA)</span>
+        <input name="near" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="e.g. 1003" required>
       </label>
       <input type="hidden" name="product" value="{{ product }}">
       <input type="hidden" name="quantity" value="{{ quantity }}">
@@ -88,13 +88,13 @@
   <section class="tiles" aria-label="Summary">
     <div class="tile">
       <div class="tile-label">Cheapest now</div>
-      <div class="tile-value">{{ '%.4f'|format(latest[0].price_per_l) }} <span class="unit">€/L</span></div>
+      <div class="tile-value">{{ latest[0].price_chf_100l|chf }} <span class="unit">CHF / 100 L</span></div>
       <div class="tile-sub">{{ latest[0].vendor }}</div>
     </div>
     <div class="tile">
       <div class="tile-label">Offers</div>
       <div class="tile-value">{{ latest|length }}</div>
-      <div class="tile-sub">vendors delivering {{ quantity }} L of {{ product }}</div>
+      <div class="tile-sub">for {{ quantity }} L of {{ product }} in {{ location.label }}</div>
     </div>
     <div class="tile">
       <div class="tile-label">Last measured</div>
@@ -115,9 +115,9 @@
         <thead>
           <tr>
             <th aria-sort="none"><button type="button" data-type="text">Vendor</button></th>
-            <th class="num" aria-sort="ascending"><button type="button" data-type="num">Price per litre</button></th>
+            <th class="num" aria-sort="ascending"><button type="button" data-type="num">CHF / 100 L</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">Total for {{ quantity }} L</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery by</button></th>
             <th aria-sort="none"><button type="button" data-type="num">Measured at</button></th>
           </tr>
         </thead>
@@ -128,13 +128,9 @@
             <td data-value="{{ r.vendor }}">
               <span class="swatch" style="--c: var({{ '--series-%d'|format(slot + 1) if slot < series_slots else '--series-other' }})"></span>{{ r.vendor }}
             </td>
-            <td class="num" data-value="{{ r.price_per_l }}">{{ '%.4f'|format(r.price_per_l) }} €</td>
-            <td class="num" data-value="{{ r.total_price if r.total_price is not none else '' }}">
-              {{ '%.2f €'|format(r.total_price) if r.total_price is not none else '—' }}
-            </td>
-            <td class="num" data-value="{{ r.delivery_days if r.delivery_days is not none else '' }}">
-              {{ '%d working days'|format(r.delivery_days) if r.delivery_days is not none else '—' }}
-            </td>
+            <td class="num" data-value="{{ r.price_chf_100l }}">{{ r.price_chf_100l|chf }}</td>
+            <td class="num" data-value="{{ r.total_chf if r.total_chf is not none else '' }}">CHF {{ r.total_chf|chf }}</td>
+            <td class="num" data-value="{{ r.delivery_by.strftime('%Y%m%d') if r.delivery_by else '' }}">{{ r.delivery_by|date }}</td>
             <td data-value="{{ r.scraped_at.timestamp() }}">{{ r.scraped_at|time }}</td>
           </tr>
           {% endfor %}
@@ -148,13 +144,13 @@
 
   <section class="card">
     <div class="card-head">
-      <h2>Price per litre over time</h2>
+      <h2>Price per 100 litres over time</h2>
       <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · last {{ ranges[range_key][0]|lower }}</p>
     </div>
     {% if chart.series %}
       <div class="chart-box">
         <canvas id="price-chart" role="img"
-                aria-label="Line chart of the price per litre for each vendor over time. The same data is in the tables on this page."></canvas>
+                aria-label="Line chart of the price per 100 litres for each vendor over time. The same data is in the tables on this page."></canvas>
       </div>
       <p id="chart-fallback" class="muted" hidden>The chart library could not be loaded. The tables on this page hold the same data.</p>
     {% else %}
@@ -177,9 +173,9 @@
           <tr>
             <th aria-sort="descending"><button type="button" data-type="num">Measured at</button></th>
             <th aria-sort="none"><button type="button" data-type="text">Vendor</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Price per litre</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">CHF / 100 L</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">Total</button></th>
-            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery</button></th>
+            <th class="num" aria-sort="none"><button type="button" data-type="num">Delivery by</button></th>
           </tr>
         </thead>
         <tbody>
@@ -187,13 +183,9 @@
           <tr>
             <td data-value="{{ r.scraped_at.timestamp() }}">{{ r.scraped_at|time }}</td>
             <td data-value="{{ r.vendor }}">{{ r.vendor }}</td>
-            <td class="num" data-value="{{ r.price_per_l }}">{{ '%.4f'|format(r.price_per_l) }} €</td>
-            <td class="num" data-value="{{ r.total_price if r.total_price is not none else '' }}">
-              {{ '%.2f €'|format(r.total_price) if r.total_price is not none else '—' }}
-            </td>
-            <td class="num" data-value="{{ r.delivery_days if r.delivery_days is not none else '' }}">
-              {{ '%d d'|format(r.delivery_days) if r.delivery_days is not none else '—' }}
-            </td>
+            <td class="num" data-value="{{ r.price_chf_100l }}">{{ r.price_chf_100l|chf }}</td>
+            <td class="num" data-value="{{ r.total_chf if r.total_chf is not none else '' }}">CHF {{ r.total_chf|chf }}</td>
+            <td class="num" data-value="{{ r.delivery_by.strftime('%Y%m%d') if r.delivery_by else '' }}">{{ r.delivery_by|date }}</td>
           </tr>
           {% endfor %}
         </tbody>
@@ -207,7 +199,7 @@
 
   <footer class="footer">
     <p>
-      Offers from mazout.com, scraped every hour.
+      Prices from the vendors' public websites (Migrol, Roy Mazout et Diesel), VAT and delivery included, collected every hour.
       {% if last_any %}
         Last data received {{ last_any|time }} ({{ last_any|ago }}).
         {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> That is over 2 hours ago: check the scraper logs.</span>{% endif %}
