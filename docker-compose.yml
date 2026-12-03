@@ -1,0 +1,53 @@
+name: mazout
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-mazout}
+      POSTGRES_USER: ${POSTGRES_USER:-mazout}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mazout}
+      TZ: Europe/Brussels
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  scraper:
+    build: ./scraper
+    restart: unless-stopped
+    init: true          # reaps the browser's child processes
+    shm_size: 512m      # Chromium needs more than Docker's 64 MB default /dev/shm
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mazout}:${POSTGRES_PASSWORD:-mazout}@db:5432/${POSTGRES_DB:-mazout}
+      LOCATIONS: ${LOCATIONS:-1000}
+      QUANTITIES: ${QUANTITIES:-500,1000,2000}
+      PRODUCTS: ${PRODUCTS:-}
+      SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
+      RUN_ON_START: ${RUN_ON_START:-true}
+      PAGE_TIMEOUT_SECONDS: ${PAGE_TIMEOUT_SECONDS:-45}
+      PAUSE_BETWEEN_PAGES_SECONDS: ${PAUSE_BETWEEN_PAGES_SECONDS:-2}
+      TZ: Europe/Brussels
+
+  dashboard:
+    build: ./dashboard
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-mazout}:${POSTGRES_PASSWORD:-mazout}@db:5432/${POSTGRES_DB:-mazout}
+      DISPLAY_TZ: Europe/Brussels
+    ports:
+      - "${DASHBOARD_PORT:-8080}:8000"
+
+volumes:
+  pgdata:

@@ -1,0 +1,239 @@
+"""Small read-only dashboard over the prices recorded by the scraper."""
+
+from __future__ import annotations
+
+import csv
+import math
+import os
+import re
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
+
+import psycopg
+from flask import Flask, redirect, render_template, request
+from psycopg.rows import dict_row
+
+DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://mazout:mazout@localhost:5432/mazout")
+TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Brussels"))
+
+RANGES = {  # value -> (label, timedelta or None for "all")
+    "24h": ("24 hours", timedelta(hours=24)),
+    "7d": ("7 days", timedelta(days=7)),
+    "30d": ("30 days", timedelta(days=30)),
+    "90d": ("90 days", timedelta(days=90)),
+    "all": ("All", None),
+}
+DEFAULT_RANGE = "7d"
+SERIES_SLOTS = 8          # categorical palette size; vendors past this are drawn in neutral grey
+HISTORY_ROWS = 300
+
+app = Flask(__name__)
+
+
+# --------------------------------------------------------------------------- postal-code coordinates
+
+def load_postal_codes() -> dict[str, list[tuple[str, float, float]]]:
+    """Belgian postal codes -> [(place, lat, lng)], from GeoNames (CC BY 4.0)."""
+    table: dict[str, list[tuple[str, float, float]]] = {}
+    with open(Path(__file__).parent / "data" / "be_postal_codes.csv", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            table.setdefault(row["postal_code"], []).append(
+                (row["place"], float(row["lat"]), float(row["lng"])))
+    return table
+
+
+POSTAL_CODES = load_postal_codes()
+
+
+def coords_for(postal_code: str, place: str | None = None) -> tuple[float, float] | None:
+    entries = POSTAL_CODES.get(postal_code)
+    if not entries:
+        return None
+    if place:
+        for name, lat, lng in entries:
+            if name.casefold() == place.casefold():
+                return lat, lng
+    # Unknown place name: use the centre of all places sharing the postal code.
+    return (sum(e[1] for e in entries) / len(entries), sum(e[2] for e in entries) / len(entries))
+
+
+def distance_km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    lat1, lng1, lat2, lng2 = map(math.radians, (*a, *b))
+    h = (math.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * math.cos(lat2) * math.sin((lng2 - lng1) / 2) ** 2)
+    return 2 * 6371 * math.asin(math.sqrt(h))
+
+
+def parse_near(value: str) -> tuple[float, float] | None:
+    """'50.85,4.35' (browser position) or '4000' (a postal code typed by the user)."""
+    value = value.strip()
+    if m := re.fullmatch(r"(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)", value):
+        return float(m.group(1)), float(m.group(2))
+    if re.fullmatch(r"\d{4}", value):
+        return coords_for(value)
+    return None
+
+
+# --------------------------------------------------------------------------- queries
+
+def location_key(postal_code: str, locality: str) -> str:
+    return f"{postal_code}|{locality}"
+
+
+def fetch_locations(cur) -> list[dict]:
+    cur.execute("""SELECT postal_code, locality, max(scraped_at) AS last_seen
+                   FROM prices GROUP BY postal_code, locality ORDER BY postal_code, locality""")
+    rows = cur.fetchall()
+    for r in rows:
+        r["key"] = location_key(r["postal_code"], r["locality"])
+        r["label"] = f"{r['postal_code']} {r['locality']}".strip()
+        r["coords"] = coords_for(r["postal_code"], r["locality"])
+    return rows
+
+
+def nearest_location(locations: list[dict], point: tuple[float, float]) -> tuple[dict, float] | None:
+    candidates = [(loc, distance_km(point, loc["coords"])) for loc in locations if loc["coords"]]
+    return min(candidates, key=lambda c: c[1]) if candidates else None
+
+
+def pick(options: list, wanted, fallback=None):
+    if wanted in options:
+        return wanted
+    if fallback in options:
+        return fallback
+    return options[0] if options else None
+
+
+def fmt_time(dt: datetime | None, style: str = "full") -> str:
+    if dt is None:
+        return "—"
+    formats = {"full": "%d %b %Y, %H:%M", "date": "%d %b %Y", "time": "%H:%M"}
+    return dt.astimezone(TZ).strftime(formats[style])
+
+
+def fmt_ago(dt: datetime | None) -> str:
+    if dt is None:
+        return ""
+    minutes = int((datetime.now(timezone.utc) - dt).total_seconds() // 60)
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    if minutes < 48 * 60:
+        return f"{minutes // 60} h ago"
+    return f"{minutes // 1440} days ago"
+
+
+app.jinja_env.filters.update(time=fmt_time, ago=fmt_ago)
+
+
+# --------------------------------------------------------------------------- routes
+
+@app.get("/healthz")
+def healthz():
+    with psycopg.connect(DATABASE_URL) as conn:
+        conn.execute("SELECT 1")
+    return {"ok": True}
+
+
+@app.get("/")
+def index():
+    args = request.args
+    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn, conn.cursor() as cur:
+        locations = fetch_locations(cur)
+
+        # "Near me": resolve to the closest scraped location, then redirect to a clean URL
+        # (so the visitor's position doesn't stay in the address bar or the filter form).
+        if near := args.get("near", "").strip():
+            point = parse_near(near)
+            params = {k: v for k, v in args.items() if k in ("product", "quantity", "range")}
+            if point is None:
+                params["near_error"] = "unknown"
+            elif (found := nearest_location(locations, point)) is None:
+                params["near_error"] = "none"
+            else:
+                loc, km = found
+                params.update(location=loc["key"], near_km=f"{km:.0f}")
+            return redirect("/?" + urlencode(params))
+
+        if not locations:
+            return render_template("index.html", empty=True, locations=[], ranges=RANGES)
+
+        by_key = {loc["key"]: loc for loc in locations}
+        latest_loc = max(locations, key=lambda l: l["last_seen"])
+        location = by_key.get(args.get("location"), latest_loc)
+        pc, loc_name = location["postal_code"], location["locality"]
+
+        cur.execute("SELECT DISTINCT product FROM prices WHERE postal_code=%s AND locality=%s ORDER BY 1",
+                    (pc, loc_name))
+        products = [r["product"] for r in cur.fetchall()]
+        product = pick(products, args.get("product"))
+
+        cur.execute("""SELECT DISTINCT quantity_l FROM prices
+                       WHERE postal_code=%s AND locality=%s AND product=%s ORDER BY 1""",
+                    (pc, loc_name, product))
+        quantities = [r["quantity_l"] for r in cur.fetchall()]
+        quantity = pick(quantities, args.get("quantity", type=int), fallback=1000)
+
+        range_key = args.get("range") if args.get("range") in RANGES else DEFAULT_RANGE
+        delta = RANGES[range_key][1]
+        since = datetime.now(timezone.utc) - delta if delta else None
+
+        where = "postal_code=%s AND locality=%s AND product=%s AND quantity_l=%s"
+        filt = (pc, loc_name, product, quantity)
+
+        cur.execute(f"""SELECT vendor, price_per_l, total_price, delivery_days, scraped_at
+                        FROM prices
+                        WHERE {where} AND scraped_at = (SELECT max(scraped_at) FROM prices WHERE {where})
+                        ORDER BY price_per_l, vendor""", filt + filt)
+        latest = cur.fetchall()
+
+        cur.execute(f"""SELECT scraped_at, vendor, price_per_l, total_price, delivery_days
+                        FROM prices
+                        WHERE {where} AND (%s::timestamptz IS NULL OR scraped_at >= %s)
+                        ORDER BY scraped_at""", filt + (since, since))
+        history = cur.fetchall()
+
+        # Colour follows the vendor, not its rank: slot = order of first appearance at this location.
+        cur.execute("""SELECT vendor FROM prices WHERE postal_code=%s AND locality=%s
+                       GROUP BY vendor ORDER BY min(scraped_at), vendor""", (pc, loc_name))
+        slots = {r["vendor"]: i for i, r in enumerate(cur.fetchall())}
+
+        cur.execute("SELECT max(scraped_at) AS t FROM prices")
+        last_any = cur.fetchone()["t"]
+
+    series: dict[str, list] = {}
+    for row in history:
+        series.setdefault(row["vendor"], []).append(
+            [int(row["scraped_at"].timestamp() * 1000), float(row["price_per_l"])])
+    chart = {
+        "series": [
+            {"vendor": vendor, "slot": slots[vendor] if slots[vendor] < SERIES_SLOTS else None, "points": pts}
+            for vendor, pts in sorted(series.items(), key=lambda kv: slots[kv[0]])
+        ],
+        "since": int(since.timestamp() * 1000) if since else None,
+        "now": int(datetime.now(timezone.utc).timestamp() * 1000),
+        "tz": str(TZ),
+    }
+
+    return render_template(
+        "index.html",
+        empty=False,
+        locations=locations, location=location,
+        products=products, product=product,
+        quantities=quantities, quantity=quantity,
+        ranges=RANGES, range_key=range_key,
+        latest=latest,
+        history=list(reversed(history))[:HISTORY_ROWS], history_total=len(history),
+        slots=slots, series_slots=SERIES_SLOTS,
+        chart=chart,
+        last_any=last_any,
+        stale=last_any is not None and datetime.now(timezone.utc) - last_any > timedelta(hours=2),
+        near_km=args.get("near_km"), near_error=args.get("near_error"),
+    )
+
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000, debug=True)
