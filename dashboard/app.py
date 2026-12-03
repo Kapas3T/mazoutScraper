@@ -3,16 +3,18 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import math
 import os
 import re
+import subprocess
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
 import psycopg
-from flask import Flask, g, redirect, render_template, request
+from flask import Flask, g, redirect, render_template, request, url_for
 from markupsafe import escape
 from psycopg.rows import dict_row
 
@@ -34,6 +36,73 @@ SERIES_SLOTS = 8          # categorical palette size; vendors past this are draw
 HISTORY_ROWS = 300
 
 app = Flask(__name__)
+# Static files are linked with a content hash (?v=…), so browsers and Cloudflare may keep them a year:
+# a changed file gets a new URL and is fetched again at once.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 365 * 24 * 3600
+
+
+# --------------------------------------------------------------------------- build info (page footer)
+
+def repo_web_url(remote: str) -> str | None:
+    """git@github.com:User/Repo.git or https://[user:token@]github.com/User/Repo.git -> https://github.com/User/Repo.
+    Any user name or token in the URL is dropped, never shown."""
+    remote = remote.strip()
+    if m := re.match(r"^[\w.-]+@([\w.-]+):(.+?)(?:\.git)?/?$", remote):
+        return f"https://{m.group(1)}/{m.group(2)}"
+    parts = urlsplit(remote)
+    if parts.scheme in ("http", "https") and parts.hostname:
+        return f"https://{parts.hostname}{re.sub(r'(\.git)?/?$', '', parts.path)}"
+    return None
+
+
+def load_build_info() -> dict:
+    """Version and last commit, written at image build time (see dashboard/Dockerfile).
+    From a plain checkout (development), ask git directly."""
+    here = Path(__file__).resolve().parent
+    info_file = here / "build-info.txt"
+    if info_file.exists():
+        lines = info_file.read_text(encoding="utf-8").splitlines()
+    else:
+        root = here.parent
+        version_file = root / "VERSION"
+        lines = [version_file.read_text().strip() if version_file.exists() else ""]
+        try:
+            log = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%h%n%s%n%cI"],
+                                 capture_output=True, text=True, timeout=5)
+            remote = subprocess.run(["git", "-C", str(root), "remote", "get-url", "origin"],
+                                    capture_output=True, text=True, timeout=5)
+            if log.returncode == 0:
+                lines += log.stdout.splitlines()[:3] + [remote.stdout.strip()]
+        except (OSError, subprocess.SubprocessError):
+            pass
+    version, commit, subject, date_iso, remote = (lines + [""] * 5)[:5]
+    repo_url = os.getenv("REPO_URL") or repo_web_url(remote)
+    owner_url = repo_url.rsplit("/", 1)[0] if repo_url and repo_url.count("/") >= 4 else None
+    try:
+        committed = datetime.fromisoformat(date_iso.strip()) if date_iso.strip() else None
+    except ValueError:
+        committed = None
+    return {
+        "version": version.strip() or None,
+        "commit": commit.strip() or None,
+        "subject": subject.strip() or None,
+        "date": committed,
+        "repo_url": repo_url,
+        "owner_url": os.getenv("GITHUB_URL") or owner_url,
+        "owner": (os.getenv("GITHUB_URL") or owner_url or "").rstrip("/").rsplit("/", 1)[-1] or None,
+    }
+
+
+BUILD = load_build_info()
+_asset_versions: dict[str, str] = {}
+
+
+def asset(filename: str) -> str:
+    """URL of a static file with a short hash of its content, e.g. /static/style.css?v=3f2a91c0."""
+    if filename not in _asset_versions:
+        path = Path(app.static_folder) / filename
+        _asset_versions[filename] = hashlib.sha256(path.read_bytes()).hexdigest()[:8] if path.exists() else "0"
+    return url_for("static", filename=filename, v=_asset_versions[filename])
 
 
 # --------------------------------------------------------------------------- postal-code coordinates
@@ -195,6 +264,8 @@ def inject_i18n():
         return f"{request.path}?{urlencode(args)}"
 
     return {
+        "build": BUILD,
+        "asset": asset,
         "lang": lang,
         "langs": LANGS,
         "t": lambda key, **values: translate(key, lang, **values),

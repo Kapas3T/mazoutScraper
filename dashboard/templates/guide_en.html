@@ -29,17 +29,17 @@
   <h2>1. At a glance</h2>
   <div class="guide-cards">
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
       <h3>Updated every hour</h3>
       <p>Every hour, a robot visits the vendors' websites and writes down their prices.</p>
     </div>
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
       <h3>All-in prices</h3>
       <p>In Swiss francs per 100 litres, <strong>VAT and delivery included</strong>.</p>
     </div>
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
       <h3>Near you</h3>
       <p>Pick your location, the quantity you need and the grade of heating oil.</p>
     </div>
@@ -68,7 +68,7 @@
 <section id="tour">
   <h2>3. A tour of the page</h2>
   <figure class="guide-figure">
-    <img src="{{ url_for('static', filename=img ~ 'overview-en.png') }}" width="1200" height="1334"
+    <img src="{{ asset(img ~ 'overview-en.png') }}" width="1200" height="1368" style="max-width:100%;height:auto"
          alt="The prices page, with numbers on each of its parts">
     <figcaption>The prices page (example). The numbers match the list below.</figcaption>
   </figure>
@@ -80,7 +80,7 @@
     <li><strong>The latest prices.</strong> A table comparing the vendors.</li>
     <li><strong>The chart.</strong> How prices have changed over time.</li>
     <li><strong>All measurements.</strong> The full history for the chosen period.</li>
-    <li><strong>Language and this guide.</strong> At the top of every page: FR / EN and the link to this guide.</li>
+    <li><strong>The top bar.</strong> On every page: the “Prices” and “User guide” links, and the FR / EN language choice.</li>
   </ol>
 </section>
 
@@ -163,7 +163,7 @@
 <section id="chart">
   <h2>8. Reading the chart</h2>
   <figure class="guide-figure">
-    <img src="{{ url_for('static', filename=img ~ 'chart-en.png') }}" width="1018" height="380"
+    <img src="{{ asset(img ~ 'chart-en.png') }}" width="1018" height="380" style="max-width:100%;height:auto"
          alt="The price chart, with the information bubble shown on hover">
     <figcaption>Move your mouse over the chart (or touch it with a finger): a bubble shows all the prices at that moment.</figcaption>
   </figure>

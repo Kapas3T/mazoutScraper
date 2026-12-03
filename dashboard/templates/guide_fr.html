@@ -29,17 +29,17 @@
   <h2>1. En bref</h2>
   <div class="guide-cards">
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
       <h3>Mis à jour toutes les heures</h3>
       <p>Un robot consulte chaque heure les sites des vendeurs et note leurs prix.</p>
     </div>
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
       <h3>Des prix complets</h3>
       <p>En francs suisses pour 100 litres, <strong>TVA et livraison comprises</strong>.</p>
     </div>
     <div class="guide-card">
-      <svg class="guide-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
+      <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
       <h3>Près de chez vous</h3>
       <p>Choisissez votre localité, la quantité voulue et la qualité de mazout.</p>
     </div>
@@ -68,7 +68,7 @@
 <section id="tour">
   <h2>3. Faire le tour de la page</h2>
   <figure class="guide-figure">
-    <img src="{{ url_for('static', filename=img ~ 'overview-fr.png') }}" width="1200" height="1334"
+    <img src="{{ asset(img ~ 'overview-fr.png') }}" width="1200" height="1368" style="max-width:100%;height:auto"
          alt="La page des prix, avec des numéros sur chacune de ses parties">
     <figcaption>La page des prix (exemple). Les numéros renvoient à la liste ci-dessous.</figcaption>
   </figure>
@@ -80,7 +80,7 @@
     <li><strong>Les derniers prix.</strong> Un tableau qui compare les vendeurs.</li>
     <li><strong>Le graphique.</strong> L'évolution des prix dans le temps.</li>
     <li><strong>Tous les relevés.</strong> L'historique complet de la période choisie.</li>
-    <li><strong>La langue et ce guide.</strong> En haut de chaque page : FR / EN et le lien vers ce guide.</li>
+    <li><strong>La barre du haut.</strong> Sur chaque page : les liens « Prix » et « Guide d'utilisation », et le choix de la langue FR / EN.</li>
   </ol>
 </section>
 
@@ -165,7 +165,7 @@
 <section id="graphique">
   <h2>8. Lire le graphique</h2>
   <figure class="guide-figure">
-    <img src="{{ url_for('static', filename=img ~ 'chart-fr.png') }}" width="1018" height="380"
+    <img src="{{ asset(img ~ 'chart-fr.png') }}" width="1018" height="380" style="max-width:100%;height:auto"
          alt="Le graphique des prix, avec la bulle d'information qui s'affiche au survol">
     <figcaption>En passant la souris sur le graphique (ou en le touchant du doigt), une bulle affiche tous les prix de ce moment-là.</figcaption>
   </figure>

@@ -4,25 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{{ t('site_title') }}{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ asset('style.css') }}">
 </head>
 <body class="{% block body_class %}{% endblock %}">
 <main class="page">
 
-  <nav class="topbar">
-    {% block topbar_left %}
-      <a class="topbar-link" href="{{ url_for('guide') }}">
-        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v17H6.5a1.5 1.5 0 0 0 0 3H20v-1.5h-2V22H6.5A3.5 3.5 0 0 1 3 18.5v-14A1.5 1.5 0 0 1 4 4.5zM6.5 4a.5.5 0 0 0-.5.5V17.05c.16-.03.33-.05.5-.05H18V4H6.5z"/></svg>
-        {{ t('guide_link') }}
-      </a>
-    {% endblock %}
+  <header class="appbar">
+    <a class="brand" href="{{ url_for('index', lang=lang) }}">
+      <svg class="brand-icon" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5s-6.5 7.2-6.5 12a6.5 6.5 0 0 0 13 0c0-4.8-6.5-12-6.5-12zm0 16.5a4 4 0 0 1-4-4h2a2 2 0 0 0 2 2z"/></svg>
+      <span>{{ t('site_title') }}</span>
+    </a>
+    <nav class="appnav" aria-label="{{ t('navigation') }}">
+      <a href="{{ url_for('index', lang=lang) }}" {% if request.endpoint == 'index' %}class="active" aria-current="page"{% endif %}>{{ t('nav_prices') }}</a>
+      <a href="{{ url_for('guide', lang=lang) }}" {% if request.endpoint == 'guide' %}class="active" aria-current="page"{% endif %}>{{ t('guide_link') }}</a>
+    </nav>
     <div class="lang-switch" role="group" aria-label="{{ t('language') }}">
+      <svg class="lang-icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm6.9 6h-3a15.7 15.7 0 0 0-1.4-3.6A8 8 0 0 1 18.9 8zM12 4c.8 1.2 1.5 2.5 1.9 4h-3.8c.4-1.5 1.1-2.8 1.9-4zM4.3 14a8.2 8.2 0 0 1 0-4h3.4a16.5 16.5 0 0 0 0 4H4.3zm.8 2h3a15.7 15.7 0 0 0 1.4 3.6A8 8 0 0 1 5.1 16zm3-8h-3a8 8 0 0 1 4.4-3.6C8.9 5.5 8.4 6.7 8.1 8zM12 20c-.8-1.2-1.5-2.5-1.9-4h3.8c-.4 1.5-1.1 2.8-1.9 4zm2.3-6H9.7a14.7 14.7 0 0 1 0-4h4.6a14.7 14.7 0 0 1 0 4zm.3 5.6c.6-1.1 1.1-2.3 1.4-3.6h3a8 8 0 0 1-4.4 3.6zm1.7-5.6a16.5 16.5 0 0 0 0-4h3.4a8.2 8.2 0 0 1 0 4h-3.4z"/></svg>
       {% for code in langs %}
-        <a href="{{ lang_url(code) }}" hreflang="{{ code }}" lang="{{ code }}"
+        <a href="{{ lang_url(code) }}" hreflang="{{ code }}" lang="{{ code }}" title="{{ 'Français' if code == 'fr' else 'English' }}"
            {% if code == lang %}class="active" aria-current="true"{% endif %}>{{ code|upper }}</a>
       {% endfor %}
     </div>
-  </nav>
+  </header>
 
   {% block content %}{% endblock %}
 
@@ -34,7 +37,23 @@
         {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> {{ t('footer_stale') }}</span>{% endif %}
       {% endif %}
     </p>
-    <p>{{ t('footer_coords') }} <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0.</p>
+    <p class="footer-meta">
+      {% if build.version %}<span>{{ t('version') }} {{ build.version }}</span>{% endif %}
+      {% if build.commit %}
+        <span>
+          {% if build.repo_url %}<a href="{{ build.repo_url }}/commit/{{ build.commit }}" rel="noopener"><code>{{ build.commit }}</code></a>{% else %}<code>{{ build.commit }}</code>{% endif %}
+          {% if build.subject %}<q>{{ build.subject }}</q>{% endif %}
+          {% if build.date %}· {{ build.date|date }}{% endif %}
+        </span>
+      {% endif %}
+      {% if build.owner_url %}
+        <a class="github-link" href="{{ build.owner_url }}" rel="noopener">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0a8 8 0 0 0-2.53 15.59c.4.07.55-.17.55-.38v-1.34c-2.23.48-2.7-1.07-2.7-1.07-.36-.92-.89-1.17-.89-1.17-.73-.5.06-.49.06-.49.8.06 1.23.83 1.23.83.72 1.22 1.87.87 2.33.66.07-.52.28-.87.5-1.07-1.78-.2-3.65-.89-3.65-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.6 7.6 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48v2.2c0 .21.15.46.55.38A8 8 0 0 0 8 0z"/></svg>
+          {{ build.owner or 'GitHub' }}
+        </a>
+      {% endif %}
+      <span>{{ t('footer_coords') }} <a href="https://www.geonames.org/">GeoNames</a>, CC BY 4.0</span>
+    </p>
   </footer>
 </main>
 

@@ -4,13 +4,6 @@
 
 {% block body_class %}page-guide{% endblock %}
 
-{% block topbar_left %}
-  <a class="topbar-link" href="{{ url_for('index', lang=lang) }}">
-    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z"/></svg>
-    {{ t('back_to_prices') }}
-  </a>
-{% endblock %}
-
 {% block content %}
 <article class="guide card">
   {% include "guide_" ~ lang ~ ".html" %}

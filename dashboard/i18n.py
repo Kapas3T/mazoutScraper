@@ -18,6 +18,9 @@ TEXTS = {
     "site_title":        {"fr": "Prix du mazout", "en": "Mazout prices"},
     "title_in":          {"fr": "Prix du mazout à", "en": "Mazout prices in"},
     "guide_link":        {"fr": "Guide d'utilisation", "en": "User guide"},
+    "nav_prices":        {"fr": "Prix", "en": "Prices"},
+    "navigation":        {"fr": "Navigation", "en": "Navigation"},
+    "version":           {"fr": "Version", "en": "Version"},
     "back_to_prices":    {"fr": "Retour aux prix", "en": "Back to prices"},
     "language":          {"fr": "Langue", "en": "Language"},
 

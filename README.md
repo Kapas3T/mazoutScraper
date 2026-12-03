@@ -123,6 +123,7 @@ flowchart TB
 ```
 .
 ├── docker-compose.yml          # 3 services, réseau privé, limites, journaux, volume
+├── VERSION                     # numéro de version affiché en pied de page (à incrémenter à chaque sortie)
 ├── .env.example                # modèle de configuration (copier en .env)
 ├── data/
 │   └── ch_postal_codes.csv     # NPA suisses + coordonnées (GeoNames), utilisé par les 2 images
@@ -340,7 +341,20 @@ couvrir votre commune, ajoutez son NPA à `LOCATIONS`.
   imprimable. Textes dans `templates/guide_fr.html` et `guide_en.html` ; illustrations (captures
   d'exemple annotées) dans `static/guide/`.
 
-### 8.4 Règles du graphique
+### 8.4 Pied de page : version, commit, GitHub
+
+Le pied de page affiche la version (`VERSION`), le dernier commit (lien vers GitHub, message, date)
+et un lien vers le profil GitHub. Ces informations sont relevées **à la construction de l'image** :
+une première étape du `dashboard/Dockerfile` lit `VERSION` et le dépôt git, puis écrit
+`build-info.txt`. Sans dossier `.git` (fichiers copiés à la main), seule la version s'affiche.
+`REPO_URL` et `GITHUB_URL` (variables d'environnement) peuvent remplacer les liens déduits de
+`git remote`. Un éventuel jeton présent dans l'URL du dépôt n'est jamais affiché.
+
+Les feuilles de style, scripts et images sont liés avec une empreinte de leur contenu
+(`style.css?v=2f9266ec`) : après une mise à jour, navigateurs et Cloudflare chargent
+immédiatement la nouvelle version, sans vider de cache.
+
+### 8.5 Règles du graphique
 
 - **Une couleur par vendeur**, selon l'ordre de première apparition dans la localité : un filtre
   ne repeint jamais un vendeur.
@@ -429,6 +443,8 @@ INFO Next run in 59 min
 | Symptôme                                            | Cause probable                                         | Solution                                                         |
 |-----------------------------------------------------|--------------------------------------------------------|------------------------------------------------------------------|
 | Page « Pas encore de données »                                | premier relevé en cours ou en échec                    | `docker compose logs scraper`                                    |
+| Page sans mise en forme, images trop grandes après une mise à jour | ancienne feuille de style en cache (versions < 1.0.0) | Ctrl+F5, ou purger le cache Cloudflare ; depuis 1.0.0 les fichiers sont versionnés |
+| Pied de page sans commit ni lien GitHub             | image construite sans dossier `.git`                   | construire depuis un clone git, ou définir `REPO_URL` / `GITHUB_URL` |
 | dashboard `(unhealthy)` + scraper qui redémarre (« Up » plus court que « Created ») | la base refuse la connexion : le plus souvent, `POSTGRES_PASSWORD` a changé **après** la création du volume | `curl http://127.0.0.1:$DASHBOARD_PORT/healthz` donne la raison ; remettre l'ancien mot de passe, ou `docker compose down -v` puis `up -d` (efface les données) |
 | mot de passe contenant `$` mal lu                   | Compose interprète `$` dans `.env`                     | l'écrire entre apostrophes : `POSTGRES_PASSWORD='mon$mot'`       |
 | `curl http://mazout-dashboard-1:…` → *Could not resolve host* | les noms de conteneurs ne sont résolus **qu'à l'intérieur** de `mazout_net` ; et le port interne est 8000 | depuis l'hôte : `curl -I http://127.0.0.1:$DASHBOARD_PORT/healthz` |
@@ -461,6 +477,10 @@ flowchart LR
 
 `fetch(locations, quantities, browser)` reçoit la liste des NPA (avec coordonnées) et des
 quantités, et renvoie une liste d'`Offer`. La base et le tableau de bord n'ont pas à changer.
+
+**Publier une nouvelle version** : incrémenter `VERSION` (ex. `1.1.0`), committer, puis
+`docker compose up -d --build` sur le serveur. Le pied de page affiche alors la nouvelle version
+et le nouveau commit.
 
 **Modifier un texte de l'interface** : `dashboard/i18n.py` (français et anglais côte à côte), puis
 `docker compose up -d --build`. Pour le guide : `templates/guide_fr.html` et `guide_en.html`.
