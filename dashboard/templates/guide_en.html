@@ -30,8 +30,8 @@
   <div class="guide-cards">
     <div class="guide-card">
       <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
-      <h3>Updated every hour</h3>
-      <p>Every hour, a robot visits the vendors' websites and writes down their prices.</p>
+      <h3>Updated automatically</h3>
+      <p>A robot visits the vendors' websites and writes down their prices. {{ schedule.text }}</p>
     </div>
     <div class="guide-card">
       <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
@@ -49,14 +49,16 @@
 <section id="origin">
   <h2>2. Where do the prices come from?</h2>
   <ol class="flow" aria-label="The journey of a price">
-    <li><span class="flow-step">Vendor websites</span><small>Migrol, Roy Mazout et Diesel</small></li>
-    <li><span class="flow-step">Robot</span><small>visits every hour</small></li>
+    <li><span class="flow-step">Vendor websites</span><small>Migrol, Roy Mazout et Diesel, Agrola</small></li>
+    <li><span class="flow-step">Robot</span><small>visits regularly</small></li>
     <li><span class="flow-step">Memory</span><small>every price is kept</small></li>
     <li><span class="flow-step">This page</span><small>shows and compares</small></li>
   </ol>
-  <p>The prices come straight from the public websites of two vendors:</p>
+  <p>The prices come straight from the public websites of three vendors:</p>
   <ul>
     <li><strong>Migrol</strong>, which delivers all over Switzerland and quotes a price for each postcode;</li>
+    <li><strong>Agrola</strong>, which also delivers all over Switzerland, through the Agrola or LANDI outlet
+      nearest to you, with a price for each postcode;</li>
     <li><strong>Roy Mazout et Diesel</strong>, which delivers within about 50 km of Villeret
       (Bernese Jura, Neuchâtel area and Jura).</li>
   </ul>
@@ -108,17 +110,20 @@
 
   <h3>The product (grade of heating oil)</h3>
   <table class="simple">
-    <thead><tr><th>Product</th><th>In short</th></tr></thead>
+    <thead><tr><th>Product</th><th>In short</th><th>Vendors' names</th></tr></thead>
     <tbody>
-      <tr><td><strong>Eco Plus</strong></td><td>The standard grade, low in sulphur.</td></tr>
-      <tr><td><strong>Greenlife</strong></td><td>The premium grade, practically sulphur-free and low in nitrogen. A little more expensive.</td></tr>
+      <tr><td><strong>Eco</strong></td><td>The standard grade, low in sulphur.</td>
+          <td>Migrol ECO Plus · Roy Eco-Plus · AGROLA 130</td></tr>
+      <tr><td><strong>Premium</strong></td><td>Practically sulphur-free and low in nitrogen. A little more expensive.</td>
+          <td>Migrol GREENLIFE · Roy Greenlife · AGROLA 160</td></tr>
     </tbody>
   </table>
-  <p>If in doubt, ask your heating engineer which grade suits your boiler.</p>
+  <p>Each vendor gives its grades a brand name; the site groups them so they can be compared. Not every
+  vendor always offers both grades. If in doubt, ask your heating engineer which grade suits your boiler.</p>
 
   <h3>The quantity</h3>
   <p>The more you order, the less 100 litres cost. A real example, measured on 3 December 2026 at
-  Migrol for Lausanne (Eco Plus):</p>
+  Migrol for Lausanne (Eco grade):</p>
   <div class="qty-bars" role="img" aria-label="1000 litres: 145.09 francs per 100 litres; 3000 litres: 133.99; 6000 litres: 132.26">
     <div class="qty-row"><span class="qty-label">1000 L</span><span class="qty-bar" style="--w: 100%"></span><span class="qty-value">145.09 CHF / 100 L</span></div>
     <div class="qty-row"><span class="qty-label">3000 L</span><span class="qty-bar" style="--w: 92.3%"></span><span class="qty-value">133.99 CHF / 100 L</span></div>
@@ -188,6 +193,7 @@
   </ul>
   <p>This site doesn't sell anything. To order, go to the vendor:
   <a href="https://www.migrol.ch/fr/chauffage-chaleur/acheter-combustibles/mazout/" rel="noopener">Migrol</a> ·
+  <a href="https://agrola.ch/fr/particuliers/commander-mazout" rel="noopener">Agrola</a> ·
   <a href="https://www.roy-mazout-diesel.ch/prix-mazout.php" rel="noopener">Roy Mazout et Diesel</a>.</p>
 </section>
 
@@ -203,9 +209,10 @@
     measurement. The vendor confirms the final price when you order.</p>
   </details>
   <details>
-    <summary>Why do I only see one vendor for my location?</summary>
-    <p>Only two vendors publish their prices online. Roy Mazout et Diesel only delivers around Villeret: in
-    Lausanne or Geneva, for example, only Migrol appears.</p>
+    <summary>Why don't I see all three vendors for my location?</summary>
+    <p>Roy Mazout et Diesel only delivers around Villeret: in Lausanne or Geneva, for example, only Migrol and
+    Agrola appear. A vendor may also not offer a grade or a quantity: Agrola, for example, often only offers
+    the Eco grade.</p>
   </details>
   <details>
     <summary>My town isn't in the list. What can I do?</summary>
@@ -214,8 +221,9 @@
   </details>
   <details>
     <summary>How often are prices updated?</summary>
-    <p>Every hour, on the hour. The time of the last measurement is shown in the summary (marker 4) and at
-    the bottom of the page.</p>
+    <p>{{ schedule.text }}{% if not schedule.always %} Vendors don't change their prices at night, so the
+    robot rests.{% endif %} The time of the last measurement is shown in the summary (marker 4) and at the
+    bottom of the page.</p>
   </details>
   <details>
     <summary>Why does the price change from one hour to the next?</summary>
@@ -235,13 +243,13 @@
   </details>
   <details>
     <summary>What does the dash “—” in the table mean?</summary>
-    <p>The vendor doesn't give that information. For example, Roy Mazout et Diesel doesn't show a delivery
-    date on its website.</p>
+    <p>The vendor doesn't give that information. For example, Agrola and Roy Mazout et Diesel don't show a
+    delivery date on their websites.</p>
   </details>
   <details>
-    <summary>A ⚠ message says the data is more than 2 hours old.</summary>
-    <p>The robot couldn't collect prices recently, so the prices shown may be out of date. Let the person who
-    runs this site know.</p>
+    <summary>A ⚠ message says collections are missing.</summary>
+    <p>The robot couldn't collect prices at its last scheduled visits, so the prices shown may be out of date.
+    Let the person who runs this site know.</p>
   </details>
 </section>
 
@@ -252,8 +260,8 @@
     <dt>Mazout</dt><dd>The French word used in Switzerland for heating oil.</dd>
     <dt>CHF / 100 L</dt><dd>The price in Swiss francs for 100 litres of heating oil.</dd>
     <dt>VAT included</dt><dd>Value added tax is already part of the price shown.</dd>
-    <dt>Eco Plus</dt><dd>The standard grade of heating oil, low in sulphur.</dd>
-    <dt>Greenlife</dt><dd>The premium grade, practically sulphur-free and low in nitrogen.</dd>
+    <dt>Eco</dt><dd>The standard grade of heating oil, low in sulphur (Migrol ECO Plus, AGROLA 130…).</dd>
+    <dt>Premium</dt><dd>The higher grade, practically sulphur-free and low in nitrogen (Migrol GREENLIFE, AGROLA 160…).</dd>
     <dt>Measurement</dt><dd>The moment the robot read the prices on a vendor's website.</dd>
     <dt>Tracked location</dt><dd>A location the site collects prices for. Only these appear in the list.</dd>
     <dt>Shared delivery</dt><dd>One order placed by several households (neighbours, a building) to get a better price.</dd>

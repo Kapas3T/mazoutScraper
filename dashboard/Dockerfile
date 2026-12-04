@@ -24,6 +24,7 @@ COPY dashboard/requirements.txt .
 RUN pip install -r requirements.txt
 COPY data/ch_postal_codes.csv data/
 COPY dashboard/ .
+COPY shared/runwindow.py .
 COPY --from=buildinfo /build-info.txt build-info.txt
 
 EXPOSE 8000

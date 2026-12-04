@@ -30,8 +30,8 @@
   <div class="guide-cards">
     <div class="guide-card">
       <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm1-13h-2v6l5.2 3.1 1-1.6-4.2-2.5z"/></svg>
-      <h3>Mis à jour toutes les heures</h3>
-      <p>Un robot consulte chaque heure les sites des vendeurs et note leurs prix.</p>
+      <h3>Mis à jour automatiquement</h3>
+      <p>Un robot consulte les sites des vendeurs et note leurs prix. {{ schedule.text }}</p>
     </div>
     <div class="guide-card">
       <svg class="guide-icon" width="30" height="30" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 16v1.5h-2V18a4 4 0 0 1-3-3.4h2a2 2 0 0 0 2 1.6h1a1.5 1.5 0 0 0 0-3h-2a3.5 3.5 0 0 1-.5-7V5h2v1.3a4 4 0 0 1 3 3.3h-2a2 2 0 0 0-2-1.4h-.5a1.5 1.5 0 0 0 0 3h2a3.5 3.5 0 0 1 .5 7z"/></svg>
@@ -49,14 +49,16 @@
 <section id="origine">
   <h2>2. D'où viennent les prix ?</h2>
   <ol class="flow" aria-label="Le trajet d'un prix">
-    <li><span class="flow-step">Sites des vendeurs</span><small>Migrol, Roy Mazout et Diesel</small></li>
-    <li><span class="flow-step">Robot</span><small>passe toutes les heures</small></li>
+    <li><span class="flow-step">Sites des vendeurs</span><small>Migrol, Roy Mazout et Diesel, Agrola</small></li>
+    <li><span class="flow-step">Robot</span><small>passe régulièrement</small></li>
     <li><span class="flow-step">Mémoire</span><small>chaque prix est conservé</small></li>
     <li><span class="flow-step">Cette page</span><small>affiche et compare</small></li>
   </ol>
-  <p>Les prix viennent directement des sites publics de deux vendeurs :</p>
+  <p>Les prix viennent directement des sites publics de trois vendeurs :</p>
   <ul>
     <li><strong>Migrol</strong>, qui livre dans toute la Suisse et calcule un prix pour chaque numéro postal ;</li>
+    <li><strong>Agrola</strong>, qui livre aussi dans toute la Suisse, par le magasin Agrola ou LANDI le plus
+      proche de chez vous, avec un prix pour chaque numéro postal ;</li>
     <li><strong>Roy Mazout et Diesel</strong>, qui livre dans un rayon d'environ 50 km autour de Villeret
       (Jura bernois, région de Neuchâtel et Jura).</li>
   </ul>
@@ -109,17 +111,21 @@
 
   <h3>Le produit (la qualité du mazout)</h3>
   <table class="simple">
-    <thead><tr><th>Produit</th><th>En deux mots</th></tr></thead>
+    <thead><tr><th>Produit</th><th>En deux mots</th><th>Nom chez les vendeurs</th></tr></thead>
     <tbody>
-      <tr><td><strong>Eco Plus</strong></td><td>La qualité standard, pauvre en soufre.</td></tr>
-      <tr><td><strong>Greenlife</strong></td><td>La qualité premium, pratiquement sans soufre et pauvre en azote. Un peu plus chère.</td></tr>
+      <tr><td><strong>Eco</strong></td><td>La qualité standard, pauvre en soufre.</td>
+          <td>Migrol ECO Plus · Roy Eco-Plus · AGROLA 130</td></tr>
+      <tr><td><strong>Premium</strong></td><td>Pratiquement sans soufre et pauvre en azote. Un peu plus chère.</td>
+          <td>Migrol GREENLIFE · Roy Greenlife · AGROLA 160</td></tr>
     </tbody>
   </table>
-  <p>En cas de doute, demandez à votre chauffagiste quelle qualité convient à votre chaudière.</p>
+  <p>Chaque vendeur donne un nom commercial à ses qualités ; le site les regroupe pour pouvoir les comparer.
+  Tous les vendeurs ne proposent pas toujours les deux qualités. En cas de doute, demandez à votre
+  chauffagiste quelle qualité convient à votre chaudière.</p>
 
   <h3>La quantité</h3>
   <p>Plus vous commandez, moins les 100 litres coûtent cher. Exemple réel, relevé le 3 décembre 2026
-  chez Migrol pour Lausanne (Eco Plus) :</p>
+  chez Migrol pour Lausanne (qualité Eco) :</p>
   <div class="qty-bars" role="img" aria-label="1000 litres : 145.09 francs les 100 litres ; 3000 litres : 133.99 ; 6000 litres : 132.26">
     <div class="qty-row"><span class="qty-label">1000 L</span><span class="qty-bar" style="--w: 100%"></span><span class="qty-value">145.09 CHF / 100 L</span></div>
     <div class="qty-row"><span class="qty-label">3000 L</span><span class="qty-bar" style="--w: 92.3%"></span><span class="qty-value">133.99 CHF / 100 L</span></div>
@@ -190,6 +196,7 @@
   </ul>
   <p>Ce site ne vend rien. Pour commander, rendez-vous chez le vendeur :
   <a href="https://www.migrol.ch/fr/chauffage-chaleur/acheter-combustibles/mazout/" rel="noopener">Migrol</a> ·
+  <a href="https://agrola.ch/fr/particuliers/commander-mazout" rel="noopener">Agrola</a> ·
   <a href="https://www.roy-mazout-diesel.ch/prix-mazout.php" rel="noopener">Roy Mazout et Diesel</a>.</p>
 </section>
 
@@ -206,9 +213,10 @@
     Le prix final vous est confirmé par le vendeur lors de la commande.</p>
   </details>
   <details>
-    <summary>Pourquoi ne vois-je qu'un seul vendeur pour ma localité ?</summary>
-    <p>Seuls deux vendeurs publient leurs prix en ligne. Roy Mazout et Diesel ne livre qu'autour de Villeret :
-    à Lausanne ou Genève, par exemple, seul Migrol apparaît.</p>
+    <summary>Pourquoi ne vois-je pas les trois vendeurs pour ma localité ?</summary>
+    <p>Roy Mazout et Diesel ne livre qu'autour de Villeret : à Lausanne ou Genève, par exemple, seuls Migrol
+    et Agrola apparaissent. Un vendeur peut aussi ne pas proposer une qualité ou une quantité : Agrola, par
+    exemple, n'offre souvent que la qualité Eco.</p>
   </details>
   <details>
     <summary>Ma commune n'est pas dans la liste. Que faire ?</summary>
@@ -217,8 +225,9 @@
   </details>
   <details>
     <summary>À quelle fréquence les prix sont-ils mis à jour ?</summary>
-    <p>Toutes les heures, à l'heure pile. L'heure du dernier relevé est indiquée dans le résumé (repère 4)
-    et en bas de la page.</p>
+    <p>{{ schedule.text }}{% if not schedule.always %} La nuit, les vendeurs ne changent pas leurs prix :
+    le robot se repose.{% endif %} L'heure du dernier relevé est indiquée dans le résumé (repère 4) et en bas
+    de la page.</p>
   </details>
   <details>
     <summary>Pourquoi le prix change-t-il d'une heure à l'autre ?</summary>
@@ -238,13 +247,13 @@
   </details>
   <details>
     <summary>Que signifie le tiret « — » dans le tableau ?</summary>
-    <p>L'information n'est pas donnée par le vendeur. Par exemple, Roy Mazout et Diesel n'indique pas de date
-    de livraison sur son site.</p>
+    <p>L'information n'est pas donnée par le vendeur. Par exemple, Agrola et Roy Mazout et Diesel
+    n'indiquent pas de date de livraison sur leur site.</p>
   </details>
   <details>
-    <summary>Un message ⚠ dit que les données ont plus de 2 heures.</summary>
-    <p>Le robot n'a pas pu relever les prix récemment. Les prix affichés sont peut-être dépassés. Prévenez la
-    personne qui gère ce site.</p>
+    <summary>Un message ⚠ dit que des relevés manquent.</summary>
+    <p>Le robot n'a pas pu relever les prix lors des derniers passages prévus. Les prix affichés sont
+    peut-être dépassés. Prévenez la personne qui gère ce site.</p>
   </details>
 </section>
 
@@ -254,8 +263,8 @@
     <dt>NPA</dt><dd>Numéro postal d'acheminement : le code postal suisse à 4 chiffres (par exemple 2000 pour Neuchâtel).</dd>
     <dt>CHF / 100 L</dt><dd>Le prix en francs suisses pour 100 litres de mazout.</dd>
     <dt>TVA comprise</dt><dd>La taxe sur la valeur ajoutée est déjà incluse dans le prix affiché.</dd>
-    <dt>Eco Plus</dt><dd>La qualité de mazout standard, pauvre en soufre.</dd>
-    <dt>Greenlife</dt><dd>La qualité premium, pratiquement sans soufre et pauvre en azote.</dd>
+    <dt>Eco</dt><dd>La qualité de mazout standard, pauvre en soufre (Migrol ECO Plus, AGROLA 130…).</dd>
+    <dt>Premium</dt><dd>La qualité supérieure, pratiquement sans soufre et pauvre en azote (Migrol GREENLIFE, AGROLA 160…).</dd>
     <dt>Relevé</dt><dd>Le moment où le robot a lu les prix sur le site d'un vendeur.</dd>
     <dt>Localité suivie</dt><dd>Une localité pour laquelle le site relève les prix. Seules ces localités apparaissent dans la liste.</dd>
     <dt>Livraison groupée</dt><dd>Une commande passée à plusieurs (voisins, immeuble) pour obtenir un meilleur prix.</dd>

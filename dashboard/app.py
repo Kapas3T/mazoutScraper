@@ -20,6 +20,13 @@ from psycopg.rows import dict_row
 
 from i18n import DEFAULT_LANG, JS_KEYS, JS_LOCALE, LANGS, MONTHS, t as translate
 
+try:
+    from runwindow import RunWindow
+except ImportError:  # running from a checkout: the module lives in ../shared
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shared"))
+    from runwindow import RunWindow
+
 # Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 TZ = ZoneInfo(os.getenv("DISPLAY_TZ", "Europe/Zurich"))
@@ -32,6 +39,10 @@ RANGES = {  # value -> timedelta, or None for "all"; labels live in i18n.py (ran
     "all": None,
 }
 DEFAULT_RANGE = "7d"
+# Same schedule as the scraper (same environment variables): used to tell visitors when prices are
+# collected, and to warn only when an expected run is really missing (not every night after END_TIME).
+WINDOW = RunWindow(int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60")), os.getenv("START_TIME", "00:00"),
+                   os.getenv("END_TIME", "23:59"), os.getenv("DISPLAY_TZ", "Europe/Zurich"))
 SERIES_SLOTS = 8          # categorical palette size; vendors past this are drawn in neutral grey
 HISTORY_ROWS = 300
 
@@ -263,8 +274,14 @@ def inject_i18n():
         args["lang"] = code
         return f"{request.path}?{urlencode(args)}"
 
+    every = (translate("every_hour", lang) if WINDOW.interval == timedelta(hours=1)
+             else translate("every_n_min", lang, n=int(WINDOW.interval.total_seconds() // 60)))
+    schedule = {"every": every, "start": f"{WINDOW.start:%H:%M}", "end": f"{WINDOW.end:%H:%M}", "always": WINDOW.always}
+    schedule["text"] = (translate("schedule_always", lang, every=every) if WINDOW.always
+                        else translate("schedule_window", lang, **schedule))
     return {
         "build": BUILD,
+        "schedule": schedule,
         "asset": asset,
         "lang": lang,
         "langs": LANGS,
@@ -294,6 +311,20 @@ def healthz():
     return {"ok": True}
 
 
+def is_stale(last_any: datetime | None) -> bool:
+    """True when the last two runs that should have finished by now (15 min grace) are both missing.
+    One missed run is tolerated; the night outside START_TIME–END_TIME never counts as missing."""
+    if last_any is None:
+        return False
+    expected = WINDOW.latest_before(datetime.now(timezone.utc) - timedelta(minutes=15), count=2)
+    return len(expected) == 2 and last_any < expected[1] - timedelta(minutes=1)
+
+
+def render_empty():
+    next_run = WINDOW.next_after(datetime.now(timezone.utc))
+    return render_template("index.html", empty=True, locations=[], ranges=RANGES, next_run=next_run)
+
+
 @app.get("/guide")
 def guide():
     return render_template("guide.html")
@@ -306,7 +337,7 @@ def index():
         try:
             locations = fetch_locations(cur)
         except psycopg.errors.UndefinedTable:      # the scraper creates the table on its first start
-            return render_template("index.html", empty=True, locations=[], ranges=RANGES)
+            return render_empty()
 
         # "Near me": resolve to the closest scraped location, then redirect to a clean URL
         # (so the visitor's position doesn't stay in the address bar or the filter form).
@@ -323,7 +354,7 @@ def index():
             return redirect("/?" + urlencode(params))
 
         if not locations:
-            return render_template("index.html", empty=True, locations=[], ranges=RANGES)
+            return render_empty()
 
         by_key = {loc["key"]: loc for loc in locations}
         latest_loc = max(locations, key=lambda l: l["last_seen"])
@@ -394,7 +425,7 @@ def index():
         slots=slots, series_slots=SERIES_SLOTS,
         chart=chart,
         last_any=last_any,
-        stale=last_any is not None and datetime.now(timezone.utc) - last_any > timedelta(hours=2),
+        stale=is_stale(last_any),
         near_km=args.get("near_km"), near_error=args.get("near_error"),
     )
 

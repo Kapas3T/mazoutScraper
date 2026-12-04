@@ -57,8 +57,10 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:-mazout}
       LOCATIONS: ${LOCATIONS:-1003,1201,1700,2000}
       QUANTITIES: ${QUANTITIES:-1500,3000,5000}
-      SOURCES: ${SOURCES:-migrol,roy}
+      SOURCES: ${SOURCES:-migrol,roy,agrola}
       SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
+      START_TIME: "${START_TIME:-07:00}"
+      END_TIME: "${END_TIME:-18:00}"
       RUN_ON_START: ${RUN_ON_START:-true}
       PAGE_TIMEOUT_SECONDS: ${PAGE_TIMEOUT_SECONDS:-45}
       PAUSE_BETWEEN_PAGES_SECONDS: ${PAUSE_BETWEEN_PAGES_SECONDS:-2}
@@ -86,6 +88,9 @@ services:
       PGUSER: ${POSTGRES_USER:-mazout}
       PGPASSWORD: ${POSTGRES_PASSWORD:-mazout}
       DISPLAY_TZ: Europe/Zurich
+      SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
+      START_TIME: "${START_TIME:-07:00}"
+      END_TIME: "${END_TIME:-18:00}"
     networks: [net]
     ports:
       # 127.0.0.1 = reachable only from the server itself (reverse proxy, SSH tunnel).

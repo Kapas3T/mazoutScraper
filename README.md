@@ -1,6 +1,6 @@
 # Suivi des prix du mazout – Suisse romande
 
-Un robot relève **toutes les heures** les prix du mazout publiés par les vendeurs suisses, pour
+Un robot relève **à heure fixe** (par défaut chaque heure, de 7 h à 18 h) les prix du mazout publiés par les vendeurs suisses, pour
 les codes postaux (NPA) et les quantités choisis : **vendeur, produit, quantité, prix en CHF par
 100 L, prix total, date de livraison et heure de la mesure**. Il les enregistre dans PostgreSQL,
 et un tableau de bord web les affiche.
@@ -130,12 +130,15 @@ flowchart TB
 │   └── ch_postal_codes.csv     # NPA suisses + coordonnées (GeoNames), utilisé par les 2 images
 ├── scraper/
 │   ├── Dockerfile              # contexte de build = racine du dépôt
-│   ├── scraper.py              # boucle horaire, schéma SQL, enregistrement
+│   ├── scraper.py              # boucle horaire, schéma SQL et migrations, enregistrement
 │   ├── common.py               # Offer, Location, réglages, NPA, analyse des textes
 │   └── sources/
 │       ├── __init__.py         # registre des sources
 │       ├── migrol.py           # Migrol : navigateur headless
+│       ├── agrola.py           # Agrola : navigateur headless (calculateur fenaco)
 │       └── roy.py              # Roy Mazout : simple requête HTTP
+├── shared/
+│   └── runwindow.py            # quand relever (intervalle + START_TIME/END_TIME), utilisé par les 2 images
 └── dashboard/
     ├── Dockerfile
     ├── app.py                  # routes, requêtes SQL, choix de la langue, « Près de chez moi »
@@ -153,15 +156,23 @@ Belgique). Le projet lit donc les prix **directement sur les sites des vendeurs*
 
 | Source (`SOURCES`) | Vendeur              | Zone couverte                                       | Méthode                              | Produits            |
 |--------------------|----------------------|-----------------------------------------------------|--------------------------------------|---------------------|
-| `migrol`           | Migrol               | toute la Suisse, prix **par NPA**                   | page de commande publique, Chromium  | Eco Plus, Greenlife |
-| `roy`              | Roy Mazout et Diesel | **50 km** autour de Villeret (Jura bernois, NE, JU) | page de prix statique, requête HTTP  | Eco Plus, Greenlife |
+| `migrol`           | Migrol               | toute la Suisse, prix **par NPA**                   | page de commande publique, Chromium  | Eco, Premium        |
+| `agrola`           | Agrola (fenaco/LANDI)| toute la Suisse, prix du magasin Agrola le plus proche du NPA | calculateur public, Chromium | Eco (souvent seul) |
+| `roy`              | Roy Mazout et Diesel | **50 km** autour de Villeret (Jura bernois, NE, JU) | page de prix statique, requête HTTP  | Eco, Premium        |
 
-Les noms de produits sont **normalisés** (`MIGROL ECO Plus®` et `Mazout Eco-Plus` → `Eco Plus`)
-pour pouvoir comparer les vendeurs entre eux.
+Les noms commerciaux sont **regroupés en deux qualités** pour comparer les vendeurs entre eux :
+
+| Qualité   | Migrol            | Roy          | Agrola       |
+|-----------|-------------------|--------------|--------------|
+| `Eco`     | MIGROL ECO Plus®  | Mazout Eco-Plus | AGROLA 130 |
+| `Premium` | MIGROL GREENLIFE® | Mazout Greenlife | AGROLA 160 |
+
+Les anciennes lignes `Eco Plus` / `Greenlife` (avant l'ajout d'Agrola) sont renommées en `Eco` /
+`Premium` au démarrage du scraper : rien n'est supprimé.
 
 Sources étudiées et écartées : HeizOel24.ch (aucun vendeur en Suisse romande), VAROPreem (commande
 en ligne refusée pour tous les NPA testés), Directmazout.ch (enchères privées), Comparis (bloque
-les robots), AVIA et Agrola (pas de prix public par NPA).
+les robots), AVIA (pas de prix public par NPA).
 
 ---
 
@@ -172,13 +183,18 @@ les robots), AVIA et Agrola (pas de prix public par NPA).
 ```mermaid
 flowchart LR
     A["Démarrage du conteneur"] --> T["Création de la table<br/>si elle n'existe pas"]
-    T --> B["Relevé immédiat<br/>si RUN_ON_START=true"]
-    B --> C["Attente jusqu'au<br/>prochain hh:00"]
+    T --> B["Relevé immédiat si RUN_ON_START=true<br/>et si l'heure est dans la plage"]
+    B --> C["Attente jusqu'au prochain hh:00<br/>compris entre START_TIME et END_TIME"]
     C --> D["Relevé"]
     D --> C
     D -. "en cas d'erreur" .-> E["erreur journalisée,<br/>la boucle continue"]
     E --> C
 ```
+
+Exemple avec `START_TIME=07:00` et `END_TIME=18:00` : relevés à 07:00, 08:00 … 18:00, puis
+attente jusqu'à 07:00 le lendemain (les vendeurs ne changent pas leurs prix la nuit). Une plage qui
+passe minuit (22:00–06:00) fonctionne aussi ; `00:00`–`23:59` = toute la journée. Le test manuel
+`--once --dry-run` ignore la plage.
 
 ### 6.2 Un relevé, étape par étape
 
@@ -188,6 +204,7 @@ sequenceDiagram
     participant R as run_once
     participant M as sources/migrol.py
     participant Y as sources/roy.py
+    participant A as sources/agrola.py
     participant DB as PostgreSQL
 
     R->>R: fixe l'heure T de la mesure (UTC)
@@ -195,12 +212,18 @@ sequenceDiagram
         R->>M: nouveau contexte Chromium
         M->>M: ouvre commander-mazout/?m=quantité&zip=NPA
         M->>M: attend un vrai prix, puis la fin du calcul
-        M-->>R: Eco Plus et Greenlife : CHF/100 L, total, livraison
+        M-->>R: Eco et Premium : CHF/100 L, total, livraison
     end
     R->>Y: une seule requête HTTP pour tout le relevé
     Y->>Y: lit prix de base, suppléments, rayon
     loop chaque NPA à 50 km ou moins de Villeret
         Y-->>R: prix = base + supplément selon la quantité
+    end
+    loop chaque NPA × chaque quantité
+        R->>A: nouveau contexte Chromium
+        A->>A: remplit NPA, localité si demandée, quantité
+        A->>A: clic « Calculer le prix », lit chaque offre
+        A-->>R: AGROLA 130 : CHF/100 L
     end
     R->>DB: INSERT de toutes les offres, scraped_at = T
 ```
@@ -213,7 +236,7 @@ Une source en panne n'empêche pas les autres d'enregistrer leurs prix.
 
 ```
 ┌─ .shop__material ───────────────────────────────────────────────────────────────┐
-│  MIGROL ECO Plus®        ← .shop__material-name            → product (Eco Plus) │
+│  MIGROL ECO Plus®        ← .shop__material-name            → product (Eco)      │
 │  CHF 133.99 par 100 L    ← .shop__material-price-per-unit  → price_chf_100l     │
 │  Total CHF 4'019.70      ← .shop__material-price-total     → total_chf          │
 │  « …jusqu'au 23.12.2026 » (texte de la page)               → delivery_by        │
@@ -227,12 +250,18 @@ suppléments affichée sur la même page :
 |-----------------------|---------|---------|-----------|-----------|-----------|---------------|----------------------------|
 | Supplément CHF/100 L  | +30     | +17     | +9        | +5        | +2        | 0             | prix sur demande (ignoré)  |
 
+**Agrola** : le calculateur (intégré à agrola.ch/fr/particuliers/commander-mazout) n'a pas de
+classes CSS stables. Chaque offre est le bloc autour d'une `<img alt="Product image">`, lu comme
+du texte : `AGROLA 130 … CHF 132.90 par 100 litres avec 3000 litres`. Minimum 500 L ; un NPA non
+desservi affiche « contactez-nous par téléphone » au lieu d'offres (zéro offre, pas une erreur).
+
 ### 6.4 Choix techniques à connaître
 
 | Choix                                               | Pourquoi                                                                                                    |
 |-----------------------------------------------------|-------------------------------------------------------------------------------------------------------------|
 | Chromium headless pour Migrol                       | le prix est calculé **dans le navigateur** ; le HTML brut n'en contient aucun                               |
 | Attendre **un chiffre** avant de lire               | pendant le calcul, Migrol affiche brièvement « produit pas disponible » pour chaque produit                 |
+| Agrola : taper le NPA, attendre, puis la quantité   | le formulaire se redessine après la recherche du NPA et effacerait une quantité saisie trop tôt             |
 | Requête HTTP simple pour Roy                        | page statique ; les commentaires HTML (anciens prix) sont ignorés                                           |
 | Distance calculée avec les coordonnées GeoNames     | Roy ne livre que dans un rayon de 50 km (valeur lue sur sa page)                                            |
 | Aucun clic sur les bandeaux cookies                 | les prix se lisent sans consentement ; on n'accepte rien au nom de l'utilisateur                            |
@@ -251,9 +280,9 @@ erDiagram
     offers {
         bigserial id PK
         timestamptz scraped_at "heure de la mesure, en UTC"
-        text source "migrol ou roy"
+        text source "migrol, roy ou agrola"
         text vendor "nom du vendeur"
-        text product "Eco Plus ou Greenlife"
+        text product "Eco ou Premium"
         integer quantity_l "litres commandés"
         text postal_code "NPA, ex. 2000"
         text locality "ex. Neuchâtel"
@@ -272,11 +301,11 @@ FROM offers
 WHERE scraped_at = (SELECT max(scraped_at) FROM offers)
 ORDER BY postal_code, product, quantity_l, price_chf_100l;
 
--- Prix minimum par jour (Neuchâtel, Eco Plus, 3000 L)
+-- Prix minimum par jour (Neuchâtel, Eco, 3000 L)
 SELECT date_trunc('day', scraped_at AT TIME ZONE 'Europe/Zurich') AS jour,
        min(price_chf_100l) AS prix_min
 FROM offers
-WHERE postal_code = '2000' AND product = 'Eco Plus' AND quantity_l = 3000
+WHERE postal_code = '2000' AND product = 'Eco' AND quantity_l = 3000
 GROUP BY jour ORDER BY jour;
 ```
 
@@ -299,7 +328,7 @@ flowchart TD
     T --> J["dashboard.js : graphique,<br/>tri des colonnes, bouton Près de chez moi"]
 ```
 
-Valeurs par défaut : la localité relevée le plus récemment, le premier produit (`Eco Plus`),
+Valeurs par défaut : la localité relevée le plus récemment, le premier produit (`Eco`),
 3000 L et 7 jours.
 
 | Zone de la page          | Contenu                                                                                      |
@@ -310,7 +339,7 @@ Valeurs par défaut : la localité relevée le plus récemment, le premier produ
 | *Latest prices*          | dernier relevé ; **cliquer sur un en-tête trie la colonne** (▲/▼)                            |
 | *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée                 |
 | *All measurements*       | toutes les lignes de la période (300 maximum dans le tableau), triables                      |
-| Pied de page             | heure des dernières données ; ⚠ si rien n'est arrivé depuis plus de 2 h                      |
+| Pied de page             | horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit hors plage ne compte pas) |
 
 ### 8.2 Bouton « Près de chez moi »
 
@@ -375,18 +404,42 @@ Tout se règle dans `.env` (chaque variable a une valeur par défaut). Appliquer
 |-------------------------------|-----------------------|-----------------------------------------------------------------|
 | `LOCATIONS`                   | `1003,1201,1700,2000` | NPA suivis ; `2300 La Chaux-de-Fonds` pour choisir une localité |
 | `QUANTITIES`                  | `1500,3000,5000`      | volumes relevés, en litres                                      |
-| `SOURCES`                     | `migrol,roy`          | sources actives                                                 |
+| `SOURCES`                     | `migrol,roy,agrola`   | sources actives                                                 |
 | `SCRAPE_INTERVAL_MINUTES`     | `60`                  | fréquence des relevés                                           |
+| `START_TIME` / `END_TIME`     | `07:00` / `18:00`     | plage horaire des relevés (heure suisse, bornes comprises)      |
 | `DASHBOARD_BIND`              | `127.0.0.1`           | adresse d'écoute sur l'hôte (`0.0.0.0` = tout le réseau)        |
 | `DASHBOARD_PORT`              | `8080`                | port du tableau de bord sur l'hôte                              |
 | `POSTGRES_DB/USER/PASSWORD`   | `mazout`              | identifiants de la base                                         |
 | `COMPOSE_PROJECT_NAME`        | `mazout`              | préfixe des conteneurs, du réseau et du volume                  |
-| `RUN_ON_START`                | `true`                | relevé immédiat au démarrage                                    |
+| `RUN_ON_START`                | `true`                | relevé immédiat au démarrage, seulement dans la plage horaire   |
 | `PAGE_TIMEOUT_SECONDS`        | `45`                  | attente maximale d'une page                                     |
 | `PAUSE_BETWEEN_PAGES_SECONDS` | `2`                   | pause entre deux pages                                          |
 
-**Durée d'un relevé** ≈ NPA × quantités × 7 s (Migrol) + 1 requête (Roy). Exemple :
-4 NPA × 3 quantités ≈ 1 min 30.
+**Durée d'un relevé** ≈ NPA × quantités × 12 s (Migrol + Agrola) + 1 requête (Roy). Exemple :
+4 NPA × 3 quantités ≈ 2 min 30.
+
+> **Mise à jour depuis une version précédente** : si votre `.env` contient encore `SOURCES=migrol,roy`,
+> ajoutez-y `agrola` ; sinon Agrola reste désactivé (le `.env` l'emporte sur les valeurs par défaut).
+
+### Vos données sont-elles conservées ?
+
+Les prix sont dans le volume Docker `mazout_pgdata`, **pas dans les conteneurs**. Modifier `.env`
+ne recrée que les conteneurs ; le scraper ne fait que `CREATE TABLE IF NOT EXISTS` et des
+renommages, jamais de suppression.
+
+| Action                                                         | Données                                     |
+|----------------------------------------------------------------|---------------------------------------------|
+| Modifier `.env` puis `docker compose up -d`                     | **conservées**                              |
+| `docker compose up -d --build` (mise à jour du code)            | **conservées**                              |
+| `docker compose down` puis `up -d`, `restart`, redémarrage du serveur | **conservées**                        |
+| Retirer un NPA de `LOCATIONS`                                   | **conservées** (il reste visible avec ses anciens prix) |
+| `docker compose down -v` ou `docker volume rm mazout_pgdata`    | **supprimées** (les deux seules commandes qui effacent) |
+
+Trois changements de `.env` donnent l'impression d'une base vide, sans rien effacer :
+`POSTGRES_PASSWORD` (la base garde le mot de passe de sa création : connexion refusée),
+`POSTGRES_DB` / `POSTGRES_USER` (lus seulement à la création du volume), et
+`COMPOSE_PROJECT_NAME` (autre nom de volume, donc un nouveau volume vide ; l'ancien reste intact).
+Sauvegarde : voir `pg_dump` au § 10.
 
 ---
 
@@ -409,23 +462,26 @@ docker network inspect mazout_net                  # voir le réseau privé du p
 Journal normal d'un relevé :
 
 ```
+INFO Schedule: every 60 min, between 07:00 and 18:00 (Europe/Zurich)
 INFO migrol | 2000 Neuchâtel | 3000 L: 2 offers
-INFO migrol: 24 offers in total
 INFO roy | 1003 Lausanne: 77 km from Villeret, outside the 50 km delivery radius
-INFO roy: 8 offers in total
-INFO Run finished: 32 offers in 81s
-INFO Next run in 59 min
+INFO agrola | 2000 Neuchâtel: delivered by AGROLA Puidoux
+INFO agrola | 2000 Neuchâtel | 3000 L: 1 offers
+INFO Run finished: 22 offers in 65s
+INFO Next run at Sat 05 Dec 07:00 (in 9h30)
 ```
 
 ---
 
 ## 11. À savoir absolument
 
-- **Couverture limitée** : seuls Migrol (partout) et Roy (autour de Villeret) publient leurs prix.
-  À Lausanne ou Genève, le tableau de bord ne montre donc que Migrol.
-- **Dépendance aux sites** : si Migrol ou Roy changent leurs pages, l'extraction casse. Signal
-  d'alerte : `0 offers` ou des *timeouts* dans les journaux, ⚠ en pied de page. Sélecteurs à
-  revoir dans `sources/migrol.py` (`.shop__material…`) ou expressions dans `sources/roy.py`.
+- **Couverture limitée** : seuls Migrol et Agrola (partout) et Roy (autour de Villeret) publient
+  leurs prix. À Lausanne ou Genève, le tableau de bord montre donc Migrol et Agrola.
+- **Dépendance aux sites** : si un vendeur change sa page, l'extraction casse. Signal d'alerte :
+  `0 offers` ou des *timeouts* dans les journaux, ⚠ en pied de page. À revoir dans
+  `sources/migrol.py` (`.shop__material…`), `sources/agrola.py` (`#postalCodeNpaId`, bloc de
+  l'image produit) ou `sources/roy.py` (expressions).
+- **Pas de relevé la nuit** (hors `START_TIME`–`END_TIME`) : c'est voulu, les prix ne changent pas.
 - **Prix** : en **CHF par 100 L**, TVA, livraison et taxes CO₂ comprises, tels qu'affichés par
   les vendeurs. Les prix de Roy hors 2'500–5'000 L sont **calculés** (prix publié + grille).
 - **Heures** : stockées en UTC, affichées à l'heure de Zurich.
@@ -457,6 +513,9 @@ INFO Next run in 59 min
 | `migrol … attempt 2 failed` partout                 | site modifié ou inaccessible                           | `--dry-run`, puis adapter `sources/migrol.py`                    |
 | `roy failed: no price found on the page`            | page de Roy modifiée                                   | adapter les expressions de `sources/roy.py`                      |
 | Roy absent pour un NPA                              | NPA à plus de 50 km de Villeret, ou quantité > 5000 L  | normal                                                           |
+| Agrola absent pour une quantité ou un NPA           | moins de 500 L, ou NPA non desservi en ligne           | normal (`agrola … no price offered` dans les journaux)           |
+| Agrola absent partout                               | `agrola` manque dans `SOURCES` de votre `.env`          | l'ajouter, puis `docker compose up -d`                           |
+| Aucun nouveau prix le soir ou la nuit                | hors de la plage `START_TIME`–`END_TIME`               | normal ; le journal indique `Next run at … 07:00`                |
 | `Postcode XXXX is not in data/ch_postal_codes.csv`  | NPA inconnu de GeoNames                                | vérifier le NPA ; Migrol fonctionne quand même                   |
 | Graphique absent, tableaux présents                 | CDN jsDelivr bloqué                                    | autoriser `cdn.jsdelivr.net` ou héberger Chart.js dans `static/` |
 | Chromium plante, le conteneur redémarre             | limite mémoire atteinte                                | augmenter `memory` du scraper dans `docker-compose.yml`          |

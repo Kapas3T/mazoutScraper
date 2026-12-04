@@ -278,7 +278,13 @@ img { max-width: 100%; height: auto; }
 
 table.simple { margin: 8px 0; }
 table.simple th { font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
-table.simple td { white-space: normal; }
+table.simple th, table.simple td { white-space: normal; }
+@media (max-width: 640px) {      /* stack the rows: a 3-column table doesn't fit a phone */
+  table.simple thead { display: none; }
+  table.simple, table.simple tbody, table.simple tr, table.simple td { display: block; width: 100%; }
+  table.simple tr { padding: 8px 0; border-bottom: 1px solid var(--gridline); }
+  table.simple td { border: 0; padding: 2px 0; }
+}
 
 .qty-bars { margin: 10px 0 16px; display: grid; gap: 8px; }
 .qty-row { display: grid; grid-template-columns: 64px 1fr auto; align-items: center; gap: 12px; font-variant-numeric: tabular-nums; }

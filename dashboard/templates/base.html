@@ -31,7 +31,7 @@
 
   <footer class="footer">
     <p>
-      {{ t('footer_sources') }}
+      {{ t('footer_sources') }} {{ schedule.text }}
       {% if last_any %}
         {{ t('footer_last', time=last_any|time, ago=last_any|ago) }}
         {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> {{ t('footer_stale') }}</span>{% endif %}

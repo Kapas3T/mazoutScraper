@@ -17,9 +17,16 @@ import os
 import sys
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 from common import Offer, env_list, resolve_location
 from sources import REGISTRY
+
+try:
+    from runwindow import RunWindow
+except ImportError:  # running from a checkout: the module lives in ../shared
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "shared"))
+    from runwindow import RunWindow
 
 log = logging.getLogger("mazout-scraper")
 
@@ -28,6 +35,9 @@ QUANTITIES = [int(q) for q in env_list("QUANTITIES", "1500,3000,5000")]
 SOURCES = env_list("SOURCES", ",".join(REGISTRY))
 INTERVAL_MINUTES = int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60"))
 RUN_ON_START = os.getenv("RUN_ON_START", "true").lower() in ("1", "true", "yes")
+# Runs only happen between START_TIME and END_TIME (local time, both included); default: all day.
+WINDOW = RunWindow(INTERVAL_MINUTES, os.getenv("START_TIME", "00:00"), os.getenv("END_TIME", "23:59"),
+                   os.getenv("TZ", "Europe/Zurich"))
 # Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
@@ -35,9 +45,9 @@ SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS offers (
     id              BIGSERIAL     PRIMARY KEY,
     scraped_at      TIMESTAMPTZ   NOT NULL,   -- time of the measurement, shared by the whole run
-    source          TEXT          NOT NULL,   -- module that produced the row: migrol, roy
+    source          TEXT          NOT NULL,   -- module that produced the row: migrol, roy, agrola
     vendor          TEXT          NOT NULL,
-    product         TEXT          NOT NULL,   -- normalised grade: Eco Plus, Greenlife
+    product         TEXT          NOT NULL,   -- normalised grade: Eco, Premium
     quantity_l      INTEGER       NOT NULL,   -- order size the price was quoted for
     postal_code     TEXT          NOT NULL,   -- Swiss NPA
     locality        TEXT          NOT NULL,
@@ -97,9 +107,19 @@ def connect_db():
     raise RuntimeError("Could not connect to the database")
 
 
+# Product names were "Eco Plus"/"Greenlife" (Migrol's names) before Agrola joined; relabel old rows
+# to the vendor-neutral grades. Rows are only renamed, never deleted; a no-op once done.
+MIGRATIONS_SQL = """
+UPDATE offers SET product = 'Eco'     WHERE product = 'Eco Plus';
+UPDATE offers SET product = 'Premium' WHERE product = 'Greenlife';
+"""
+
+
 def ensure_schema() -> None:
+    """Create what is missing; never drops or empties anything."""
     with connect_db() as conn:
         conn.execute(SCHEMA_SQL)
+        conn.execute(MIGRATIONS_SQL)
 
 
 def save(offers: list[Offer], scraped_at: datetime) -> None:
@@ -130,10 +150,13 @@ def run_once(dry_run: bool) -> None:
              " (dry run, nothing saved)" if dry_run else "")
 
 
-def seconds_until_next_slot() -> float:
-    """Align runs to the clock: with a 60-minute interval, runs happen at hh:00."""
-    period = INTERVAL_MINUTES * 60
-    return period - (time.time() % period)
+def wait_for_next_run() -> None:
+    """Sleep until the next run time: on the clock (hh:00 with a 60-min interval), inside the window."""
+    now = datetime.now(timezone.utc)
+    next_run = WINDOW.next_after(now)
+    wait = (next_run - now).total_seconds()
+    log.info("Next run at %s (in %dh%02d)", next_run.strftime("%a %d %b %H:%M"), wait // 3600, wait % 3600 // 60)
+    time.sleep(max(0.0, wait))
 
 
 def main() -> None:
@@ -144,8 +167,8 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                         format="%(asctime)s %(levelname)s %(message)s")
-    log.info("Locations=%s quantities=%s sources=%s interval=%dmin",
-             [l.label for l in LOCATIONS], QUANTITIES, SOURCES, INTERVAL_MINUTES)
+    log.info("Locations=%s quantities=%s sources=%s", [l.label for l in LOCATIONS], QUANTITIES, SOURCES)
+    log.info("Schedule: every %d min, %s", INTERVAL_MINUTES, "all day" if WINDOW.always else f"between {WINDOW.start:%H:%M} and {WINDOW.end:%H:%M} ({WINDOW.tz.key})")
     for location in LOCATIONS:
         if location.lat is None:
             log.warning("Postcode %s is not in data/ch_postal_codes.csv: distance-based sources will skip it",
@@ -158,12 +181,13 @@ def main() -> None:
         run_once(args.dry_run)
         return
 
-    first = RUN_ON_START
+    # RUN_ON_START: run right away, but only inside the window (prices don't change outside it).
+    first = RUN_ON_START and WINDOW.contains(datetime.now(timezone.utc))
+    if RUN_ON_START and not first:
+        log.info("Outside the %s window: no run at start-up", WINDOW.label())
     while True:
         if not first:
-            wait = seconds_until_next_slot()
-            log.info("Next run in %d min", round(wait / 60))
-            time.sleep(wait)
+            wait_for_next_run()
         first = False
         try:
             run_once(args.dry_run)

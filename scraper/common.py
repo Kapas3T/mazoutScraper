@@ -39,9 +39,9 @@ class Location:
 
 @dataclass
 class Offer:
-    source: str               # module that produced it: "migrol", "roy"
+    source: str               # module that produced it: "migrol", "roy", "agrola"
     vendor: str
-    product: str              # normalised: "Eco Plus", "Greenlife"
+    product: str              # normalised grade: "Eco", "Premium"
     quantity_l: int
     location: Location
     price_chf_100l: Decimal   # CHF per 100 litres, VAT and delivery included

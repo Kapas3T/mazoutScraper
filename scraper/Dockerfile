@@ -12,5 +12,6 @@ COPY scraper/requirements.txt .
 RUN pip install -r requirements.txt
 COPY data/ch_postal_codes.csv data/
 COPY scraper/ .
+COPY shared/runwindow.py .
 
 CMD ["python", "scraper.py"]
