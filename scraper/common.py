@@ -47,6 +47,7 @@ class Offer:
     price_chf_100l: Decimal   # CHF per 100 litres, VAT and delivery included
     total_chf: Decimal | None
     delivery_by: date | None  # latest promised delivery date, if the vendor gives one
+    product_name: str | None = None   # the vendor's own name, e.g. "AGROLA 130", "MIGROL ECO Plus"
 
 
 # --------------------------------------------------------------------------- Swiss postcodes (GeoNames, CC BY 4.0)
@@ -122,13 +123,18 @@ def normalise_product(name: str) -> str:
     return re.sub(r"^(migrol|mazout|agrola)\s+", "", clean, flags=re.I)
 
 
+def clean_product_name(name: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[®™]", "", name)).strip()
+
+
 def run_pages(source: str, locations: list, quantities: list[int], read_page) -> list:
-    """Call read_page(location, quantity) for every combination: 2 attempts each, a pause between pages."""
+    """Call read_page(location, quantity) for every combination: 2 attempts each, a pause between pages.
+    Raises if every page failed, so the source is reported as failed rather than "0 offers"."""
     import logging
     import time as _time
 
     log = logging.getLogger(source)
-    offers = []
+    offers, succeeded, last_error = [], 0, None
     for location in locations:
         for quantity in quantities:
             for attempt in (1, 2):
@@ -136,10 +142,14 @@ def run_pages(source: str, locations: list, quantities: list[int], read_page) ->
                     found = read_page(location, quantity)
                     log.info("%s | %s | %d L: %d offers", source, location.label, quantity, len(found))
                     offers.extend(found)
+                    succeeded += 1
                     break
                 except Exception as exc:
+                    last_error = exc
                     log.warning("%s | %s | %d L: attempt %d failed: %s", source, location.label, quantity, attempt, exc)
             _time.sleep(PAUSE_BETWEEN_PAGES_S)
+    if locations and quantities and not succeeded:
+        raise RuntimeError(f"every page failed; last error: {str(last_error).splitlines()[0][:200]}")
     return offers
 
 

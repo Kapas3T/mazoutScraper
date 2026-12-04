@@ -70,7 +70,7 @@
 <section id="tour">
   <h2>3. A tour of the page</h2>
   <figure class="guide-figure">
-    <img src="{{ asset(img ~ 'overview-en.png') }}" width="1200" height="1368" style="max-width:100%;height:auto"
+    <img src="{{ asset(img ~ 'overview-en.png') }}" width="1200" height="1557" style="max-width:100%;height:auto"
          alt="The prices page, with numbers on each of its parts">
     <figcaption>The prices page (example). The numbers match the list below.</figcaption>
   </figure>
@@ -118,6 +118,8 @@
           <td>Migrol GREENLIFE · Roy Greenlife · AGROLA 160</td></tr>
     </tbody>
   </table>
+  <p>By default the site shows <span class="ui">All products</span>: every vendor and every grade on one page.
+  Pick <span class="ui">Eco</span> or <span class="ui">Premium</span> to compare a single grade.</p>
   <p>Each vendor gives its grades a brand name; the site groups them so they can be compared. Not every
   vendor always offers both grades. If in doubt, ask your heating engineer which grade suits your boiler.</p>
 
@@ -147,6 +149,7 @@
   <h3>The columns of the “Latest prices” table</h3>
   <dl class="columns">
     <dt>Vendor</dt><dd>The vendor's name. The small coloured square is the colour of its line in the chart.</dd>
+    <dt>Product</dt><dd>The grade (Eco or Premium) and, below it, the vendor's own name for it (for example AGROLA 130).</dd>
     <dt>CHF / 100 L</dt><dd>The price for 100 litres, VAT and delivery included.</dd>
     <dt>Total for … L</dt><dd>The price of the whole order, for the chosen quantity.</dd>
     <dt>Delivery by</dt><dd>The latest delivery date the vendor announces. A dash “—” means the vendor doesn't give one.</dd>
@@ -173,7 +176,8 @@
     <figcaption>Move your mouse over the chart (or touch it with a finger): a bubble shows all the prices at that moment.</figcaption>
   </figure>
   <ul>
-    <li>Each <strong>coloured line</strong> is a vendor (same colour as its square in the table).</li>
+    <li>Each <strong>colour</strong> is a vendor (same colour as its square in the table). With “All products”,
+      the <strong>Premium</strong> grade is drawn <strong>dashed</strong>.</li>
     <li>The <strong>higher</strong> the line, the more <strong>expensive</strong> the oil.</li>
     <li>A <strong>broken line</strong> means the vendor had no offer during that time.</li>
     <li>Pick <span class="ui">30 days</span> or <span class="ui">90 days</span> to see the trend.</li>
@@ -212,7 +216,9 @@
     <summary>Why don't I see all three vendors for my location?</summary>
     <p>Roy Mazout et Diesel only delivers around Villeret: in Lausanne or Geneva, for example, only Migrol and
     Agrola appear. A vendor may also not offer a grade or a quantity: Agrola, for example, often only offers
-    the Eco grade.</p>
+    the Eco grade. Also check that <span class="ui">All products</span> is selected. At the very bottom of the
+    page, the <strong>“Sources”</strong> line shows how each vendor did at the last collection (✓ succeeded,
+    ✗ failed, – disabled).</p>
   </details>
   <details>
     <summary>My town isn't in the list. What can I do?</summary>

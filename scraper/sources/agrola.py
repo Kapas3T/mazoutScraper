@@ -16,7 +16,7 @@ from decimal import Decimal
 
 from playwright.sync_api import Browser
 
-from common import PAGE_TIMEOUT_MS, Location, Offer, normalise_product, parse_chf, run_pages
+from common import PAGE_TIMEOUT_MS, Location, Offer, clean_product_name, normalise_product, parse_chf, run_pages
 
 NAME = "agrola"
 VENDOR = "Agrola"
@@ -89,6 +89,7 @@ def read_page(browser: Browser, location: Location, quantity: int) -> list[Offer
             price_chf_100l=price,
             total_chf=(price * quantity / 100).quantize(Decimal("0.01")),
             delivery_by=None,
+            product_name=clean_product_name(name.group(1)),
         ))
     if offers and data.get("supplier"):
         log.info("agrola | %s: delivered by %s", location.label, data["supplier"])

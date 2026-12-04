@@ -228,7 +228,12 @@ sequenceDiagram
     R->>DB: INSERT de toutes les offres, scraped_at = T
 ```
 
-Une source en panne n'empêche pas les autres d'enregistrer leurs prix.
+Une source en panne n'empêche pas les autres d'enregistrer leurs prix. Chaque relevé enregistre
+aussi l'état de chaque source dans la table `source_runs` (ok / error / disabled), affiché en pied
+de page du tableau de bord.
+
+**Rattrapage au démarrage** : hors plage horaire, `RUN_ON_START` lance quand même un relevé si une
+source activée n'a jamais réussi ou si un NPA n'a encore aucun prix (ajout récent dans `.env`).
 
 ### 6.3 Extraction
 
@@ -287,6 +292,7 @@ erDiagram
         text postal_code "NPA, ex. 2000"
         text locality "ex. Neuchâtel"
         numeric price_chf_100l "CHF par 100 L, TVA et livraison comprises"
+        text product_name "nom du vendeur, ex. AGROLA 130"
         numeric total_chf "CHF pour quantity_l"
         date delivery_by "livraison au plus tard, si connue"
     }
@@ -328,7 +334,8 @@ flowchart TD
     T --> J["dashboard.js : graphique,<br/>tri des colonnes, bouton Près de chez moi"]
 ```
 
-Valeurs par défaut : la localité relevée le plus récemment, le premier produit (`Eco`),
+Valeurs par défaut : la localité relevée le plus récemment, **tous les produits** (tous les vendeurs et
+les deux qualités ; Premium en pointillés dans le graphique),
 3000 L et 7 jours.
 
 | Zone de la page          | Contenu                                                                                      |
@@ -339,7 +346,7 @@ Valeurs par défaut : la localité relevée le plus récemment, le premier produ
 | *Latest prices*          | dernier relevé ; **cliquer sur un en-tête trie la colonne** (▲/▼)                            |
 | *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée                 |
 | *All measurements*       | toutes les lignes de la période (300 maximum dans le tableau), triables                      |
-| Pied de page             | horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit hors plage ne compte pas) |
+| Pied de page             | ligne **Sources** (état de chaque vendeur au dernier relevé : ✓ offres, ✗ échec + message, – désactivé), horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit hors plage ne compte pas) |
 
 ### 8.2 Bouton « Près de chez moi »
 
@@ -514,7 +521,8 @@ INFO Next run at Sat 05 Dec 07:00 (in 9h30)
 | `roy failed: no price found on the page`            | page de Roy modifiée                                   | adapter les expressions de `sources/roy.py`                      |
 | Roy absent pour un NPA                              | NPA à plus de 50 km de Villeret, ou quantité > 5000 L  | normal                                                           |
 | Agrola absent pour une quantité ou un NPA           | moins de 500 L, ou NPA non desservi en ligne           | normal (`agrola … no price offered` dans les journaux)           |
-| Agrola absent partout                               | `agrola` manque dans `SOURCES` de votre `.env`          | l'ajouter, puis `docker compose up -d`                           |
+| Agrola absent partout                               | `agrola` manque dans `SOURCES` de votre `.env`          | la ligne « Sources » du pied de page affiche « désactivé » : l'ajouter, puis `docker compose up -d` |
+| Un vendeur affiché « ✗ échec » (et ⚠ en haut de page) | toutes ses pages ont échoué au dernier relevé        | le message d'erreur est affiché ; détails : `docker compose logs scraper` |
 | Aucun nouveau prix le soir ou la nuit                | hors de la plage `START_TIME`–`END_TIME`               | normal ; le journal indique `Next run at … 07:00`                |
 | `Postcode XXXX is not in data/ch_postal_codes.csv`  | NPA inconnu de GeoNames                                | vérifier le NPA ; Migrol fonctionne quand même                   |
 | Graphique absent, tableaux présents                 | CDN jsDelivr bloqué                                    | autoriser `cdn.jsdelivr.net` ou héberger Chart.js dans `static/` |

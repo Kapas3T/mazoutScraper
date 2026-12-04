@@ -142,7 +142,8 @@
 
   const font = { family: getComputedStyle(document.body).fontFamily, size: 12 };
   const directLabels = data.series.length <= 4;   // ≤ 4 series: label line ends as well as the legend
-  const shortName = (name) => (name.length > 24 ? name.slice(0, 23) + "…" : name);
+  const shortName = (name) => (name.length > 30 ? name.slice(0, 29) + "…" : name);
+  const labelOf = (s) => s.label || s.vendor;
 
   // Room on the right for the direct labels.
   let labelRoom = 8;
@@ -150,15 +151,16 @@
     const ctx = document.createElement("canvas").getContext("2d");
     ctx.font = `${font.size}px ${font.family}`;
     // 8px gap + 10px colour key + text + 8px margin (see endLabels below).
-    labelRoom = 26 + Math.ceil(Math.max(...data.series.map((s) => ctx.measureText(shortName(s.vendor)).width)));
+    labelRoom = 26 + Math.ceil(Math.max(...data.series.map((s) => ctx.measureText(shortName(labelOf(s))).width)));
   }
 
   const datasets = data.series.map((s) => {
     const color = colorOf(s);
     const few = s.points.length <= 24;          // sparse data: show 8px markers so single points are visible
     return {
-      label: s.vendor,
+      label: labelOf(s),
       data: withGaps(s.points),
+      borderDash: s.dashed ? [6, 4] : [],
       borderColor: color,
       backgroundColor: color,
       borderWidth: 2,
@@ -199,7 +201,9 @@
       const items = chart.data.datasets.map((ds, i) => {
         const meta = chart.getDatasetMeta(i);
         const last = meta.data[meta.data.length - 1];
-        return last && !meta.hidden ? { y: last.y, x: last.x, text: shortName(ds.label), color: ds.borderColor } : null;
+        return last && !meta.hidden
+          ? { y: last.y, x: last.x, text: shortName(ds.label), color: ds.borderColor, dashed: (ds.borderDash || []).length > 0 }
+          : null;
       }).filter(Boolean).sort((a, b) => a.y - b.y);
       const gap = 15;
       for (let i = 1; i < items.length; i++) items[i].y = Math.max(items[i].y, items[i - 1].y + gap);
@@ -210,8 +214,11 @@
       ctx.textBaseline = "middle";
       const x = chartArea.right + 8;
       for (const it of items) {
-        ctx.fillStyle = it.color;               // short colour key carries identity…
-        ctx.fillRect(x, it.y - 1, 6, 2);
+        ctx.strokeStyle = it.color;             // short colour key carries identity (dashed = Premium)…
+        ctx.lineWidth = 2;
+        ctx.setLineDash(it.dashed ? [3, 2] : []);
+        ctx.beginPath(); ctx.moveTo(x, it.y); ctx.lineTo(x + 8, it.y); ctx.stroke();
+        ctx.setLineDash([]);
         ctx.fillStyle = ink;                    // …the name itself stays in text ink
         ctx.fillText(it.text, x + 10, it.y);
       }
@@ -251,7 +258,14 @@
         legend: {
           position: "top",
           align: "start",
-          labels: { color: ink2, font, usePointStyle: true, pointStyle: "rectRounded", boxWidth: 10, boxHeight: 10 },
+          labels: {
+            color: ink2, font, usePointStyle: true, pointStyle: "line", boxWidth: 22,
+            // Legend line in the series colour (the default uses the white marker ring), dashed for Premium.
+            generateLabels: (chart) => Chart.defaults.plugins.legend.labels.generateLabels(chart).map((item) => {
+              const ds = chart.data.datasets[item.datasetIndex];
+              return { ...item, strokeStyle: ds.borderColor, fillStyle: ds.borderColor, lineWidth: 2, lineDash: ds.borderDash || [] };
+            }),
+          },
         },
         tooltip: {
           backgroundColor: surface,

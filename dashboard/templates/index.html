@@ -28,6 +28,9 @@
         </div>
       </div>
 
+      {% for src in sources if src.status == 'error' %}
+        <p class="notice notice-warn" role="status"><span aria-hidden="true">⚠</span> {{ t('src_error_notice', source=src.name, message=src.message) }}</p>
+      {% endfor %}
       {% if near_km %}
         <p class="notice notice-ok" role="status">
           <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>
@@ -43,7 +46,8 @@
         <label class="field">
           <span class="field-label">{{ t('product') }}</span>
           <select name="product" data-autosubmit>
-            {% for p in products %}<option {% if p == product %}selected{% endif %}>{{ p }}</option>{% endfor %}
+            <option value="{{ all_products }}" {% if product == all_products %}selected{% endif %}>{{ t('all_products') }}</option>
+            {% for p in products %}<option value="{{ p }}" {% if p == product %}selected{% endif %}>{{ p }}</option>{% endfor %}
           </select>
         </label>
         <label class="field">
@@ -85,12 +89,13 @@
     <div class="tile">
       <div class="tile-label">{{ t('cheapest_now') }}</div>
       <div class="tile-value">{{ latest[0].price_chf_100l|chf }} <span class="unit">CHF / 100 L</span></div>
-      <div class="tile-sub">{{ latest[0].vendor }}</div>
+      <div class="tile-sub">{{ latest[0].vendor }} · {{ latest[0].product }}</div>
     </div>
     <div class="tile">
       <div class="tile-label">{{ t('offers') }}</div>
       <div class="tile-value">{{ latest|length }}</div>
-      <div class="tile-sub">{{ t('offers_sub', qty=quantity, product=product, place=location.label) }}</div>
+      <div class="tile-sub">{{ t('offers_sub_all', qty=quantity, place=location.label) if product == all_products
+                               else t('offers_sub', qty=quantity, product=product, place=location.label) }}</div>
     </div>
     <div class="tile">
       <div class="tile-label">{{ t('last_measured') }}</div>
@@ -103,7 +108,7 @@
   <section class="card">
     <div class="card-head">
       <h2>{{ t('latest_prices') }}</h2>
-      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · {{ t('vat_incl') }}</p>
+      <p class="sub">{{ t('all_products') if product == all_products else product }} · {{ quantity }} L · {{ location.label }} · {{ t('vat_incl') }}</p>
     </div>
     {% if latest %}
     <div class="table-wrap">
@@ -111,6 +116,7 @@
         <thead>
           <tr>
             <th aria-sort="none"><button type="button" data-type="text">{{ t('vendor') }}</button></th>
+            <th aria-sort="none"><button type="button" data-type="text">{{ t('product') }}</button></th>
             <th class="num" aria-sort="ascending"><button type="button" data-type="num">{{ t('price_100l') }}</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('total_for', qty=quantity) }}</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('delivery_by') }}</button></th>
@@ -124,6 +130,7 @@
             <td data-value="{{ r.vendor }}">
               <span class="swatch" style="--c: var({{ '--series-%d'|format(slot + 1) if slot < series_slots else '--series-other' }})"></span>{{ r.vendor }}
             </td>
+            <td data-value="{{ r.product }}">{{ r.product }}{% if r.product_name %}<span class="product-name">{{ r.product_name }}</span>{% endif %}</td>
             <td class="num" data-value="{{ r.price_chf_100l }}">{{ r.price_chf_100l|chf }}</td>
             <td class="num" data-value="{{ r.total_chf if r.total_chf is not none else '' }}">CHF {{ r.total_chf|chf }}</td>
             <td class="num" data-value="{{ r.delivery_by.strftime('%Y%m%d') if r.delivery_by else '' }}">{{ r.delivery_by|date }}</td>
@@ -141,7 +148,7 @@
   <section class="card">
     <div class="card-head">
       <h2>{{ t('chart_title') }}</h2>
-      <p class="sub">{{ product }} · {{ quantity }} L · {{ location.label }} · {{ t('period_' ~ range_key) }}</p>
+      <p class="sub">{{ t('all_products') if product == all_products else product }} · {{ quantity }} L · {{ location.label }} · {{ t('period_' ~ range_key) }}</p>
     </div>
     {% if chart.series %}
       <div class="chart-box">
@@ -171,6 +178,7 @@
           <tr>
             <th aria-sort="descending"><button type="button" data-type="num">{{ t('measured_at') }}</button></th>
             <th aria-sort="none"><button type="button" data-type="text">{{ t('vendor') }}</button></th>
+            <th aria-sort="none"><button type="button" data-type="text">{{ t('product') }}</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('price_100l') }}</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('total') }}</button></th>
             <th class="num" aria-sort="none"><button type="button" data-type="num">{{ t('delivery_by') }}</button></th>
@@ -181,6 +189,7 @@
           <tr>
             <td data-value="{{ r.scraped_at.timestamp() }}">{{ r.scraped_at|time }}</td>
             <td data-value="{{ r.vendor }}">{{ r.vendor }}</td>
+            <td data-value="{{ r.product }}">{{ r.product }}</td>
             <td class="num" data-value="{{ r.price_chf_100l }}">{{ r.price_chf_100l|chf }}</td>
             <td class="num" data-value="{{ r.total_chf if r.total_chf is not none else '' }}">CHF {{ r.total_chf|chf }}</td>
             <td class="num" data-value="{{ r.delivery_by.strftime('%Y%m%d') if r.delivery_by else '' }}">{{ r.delivery_by|date }}</td>

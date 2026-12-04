@@ -39,6 +39,8 @@ RANGES = {  # value -> timedelta, or None for "all"; labels live in i18n.py (ran
     "all": None,
 }
 DEFAULT_RANGE = "7d"
+ALL_PRODUCTS = "all"
+SOURCE_NAMES = {"migrol": "Migrol", "roy": "Roy Mazout et Diesel", "agrola": "Agrola"}
 # Same schedule as the scraper (same environment variables): used to tell visitors when prices are
 # collected, and to warn only when an expected run is really missing (not every night after END_TIME).
 WINDOW = RunWindow(int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60")), os.getenv("START_TIME", "00:00"),
@@ -320,6 +322,21 @@ def is_stale(last_any: datetime | None) -> bool:
     return len(expected) == 2 and last_any < expected[1] - timedelta(minutes=1)
 
 
+def fetch_source_status(conn, cur) -> list[dict]:
+    """Latest run status of each source (ok / error / disabled), oldest databases may not have the table yet."""
+    try:
+        with conn.transaction():           # savepoint: a missing table must not break the page's other queries
+            cur.execute("""SELECT DISTINCT ON (source) source, scraped_at, status, offers, message
+                           FROM source_runs ORDER BY source, scraped_at DESC""")
+            rows = cur.fetchall()
+    except psycopg.errors.UndefinedTable:
+        return []
+    order = list(SOURCE_NAMES)
+    for row in rows:
+        row["name"] = SOURCE_NAMES.get(row["source"], row["source"])
+    return sorted(rows, key=lambda r: order.index(r["source"]) if r["source"] in order else len(order))
+
+
 def render_empty():
     next_run = WINDOW.next_after(datetime.now(timezone.utc))
     return render_template("index.html", empty=True, locations=[], ranges=RANGES, next_run=next_run)
@@ -364,11 +381,16 @@ def index():
         cur.execute("SELECT DISTINCT product FROM offers WHERE postal_code=%s AND locality=%s ORDER BY 1",
                     (pc, loc_name))
         products = [r["product"] for r in cur.fetchall()]
-        product = pick(products, args.get("product"))
+        # Default: every product at once, so all vendors appear; a grade can still be picked.
+        product = args.get("product") if args.get("product") in products else ALL_PRODUCTS
+        if product == ALL_PRODUCTS:
+            product_sql, product_params = "", ()
+        else:
+            product_sql, product_params = " AND product=%s", (product,)
 
-        cur.execute("""SELECT DISTINCT quantity_l FROM offers
-                       WHERE postal_code=%s AND locality=%s AND product=%s ORDER BY 1""",
-                    (pc, loc_name, product))
+        cur.execute(f"""SELECT DISTINCT quantity_l FROM offers
+                        WHERE postal_code=%s AND locality=%s{product_sql} ORDER BY 1""",
+                    (pc, loc_name) + product_params)
         quantities = [r["quantity_l"] for r in cur.fetchall()]
         quantity = pick(quantities, args.get("quantity", type=int), fallback=3000)
 
@@ -376,16 +398,16 @@ def index():
         delta = RANGES[range_key]
         since = datetime.now(timezone.utc) - delta if delta else None
 
-        where = "postal_code=%s AND locality=%s AND product=%s AND quantity_l=%s"
-        filt = (pc, loc_name, product, quantity)
+        where = f"postal_code=%s AND locality=%s{product_sql} AND quantity_l=%s"
+        filt = (pc, loc_name) + product_params + (quantity,)
 
-        cur.execute(f"""SELECT vendor, source, price_chf_100l, total_chf, delivery_by, scraped_at
+        cur.execute(f"""SELECT vendor, source, product, product_name, price_chf_100l, total_chf, delivery_by, scraped_at
                         FROM offers
                         WHERE {where} AND scraped_at = (SELECT max(scraped_at) FROM offers WHERE {where})
-                        ORDER BY price_chf_100l, vendor""", filt + filt)
+                        ORDER BY price_chf_100l, vendor, product""", filt + filt)
         latest = cur.fetchall()
 
-        cur.execute(f"""SELECT scraped_at, vendor, price_chf_100l, total_chf, delivery_by
+        cur.execute(f"""SELECT scraped_at, vendor, product, product_name, price_chf_100l, total_chf, delivery_by
                         FROM offers
                         WHERE {where} AND (%s::timestamptz IS NULL OR scraped_at >= %s)
                         ORDER BY scraped_at""", filt + (since, since))
@@ -399,14 +421,21 @@ def index():
         cur.execute("SELECT max(scraped_at) AS t FROM offers")
         last_any = cur.fetchone()["t"]
 
-    series: dict[str, list] = {}
+        sources = fetch_source_status(conn, cur)
+
+    # One line per vendor (per vendor and grade when showing all products: Premium is dashed,
+    # the colour stays the vendor's).
+    series: dict[tuple, list] = {}
     for row in history:
-        series.setdefault(row["vendor"], []).append(
-            [int(row["scraped_at"].timestamp() * 1000), float(row["price_chf_100l"])])
+        key = (row["vendor"], row["product"] if product == ALL_PRODUCTS else None)
+        series.setdefault(key, []).append([int(row["scraped_at"].timestamp() * 1000), float(row["price_chf_100l"])])
     chart = {
         "series": [
-            {"vendor": vendor, "slot": slots[vendor] if slots[vendor] < SERIES_SLOTS else None, "points": pts}
-            for vendor, pts in sorted(series.items(), key=lambda kv: slots[kv[0]])
+            {"label": vendor if grade is None else f"{vendor} · {grade}",
+             "slot": slots[vendor] if slots[vendor] < SERIES_SLOTS else None,
+             "dashed": grade is not None and grade != "Eco",
+             "points": pts}
+            for (vendor, grade), pts in sorted(series.items(), key=lambda kv: (slots[kv[0][0]], kv[0][1] or ""))
         ],
         "since": int(since.timestamp() * 1000) if since else None,
         "now": int(datetime.now(timezone.utc).timestamp() * 1000),
@@ -417,7 +446,7 @@ def index():
         "index.html",
         empty=False,
         locations=locations, location=location,
-        products=products, product=product,
+        products=products, product=product, all_products=ALL_PRODUCTS,
         quantities=quantities, quantity=quantity,
         ranges=RANGES, range_key=range_key,
         latest=latest,
@@ -426,6 +455,7 @@ def index():
         chart=chart,
         last_any=last_any,
         stale=is_stale(last_any),
+        sources=sources,
         near_km=args.get("near_km"), near_error=args.get("near_error"),
     )
 

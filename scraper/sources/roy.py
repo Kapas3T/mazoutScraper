@@ -15,6 +15,8 @@ from decimal import Decimal
 from common import (USER_AGENT, Location, Offer, distance_km, html_to_text,
                     normalise_product, parse_chf, resolve_location)
 
+PRODUCT_NAMES = {"Eco": "Mazout Eco-Plus", "Premium": "Mazout Greenlife"}
+
 NAME = "roy"
 VENDOR = "Roy Mazout et Diesel"
 URL = "https://www.roy-mazout-diesel.ch/prix-mazout.php"
@@ -78,6 +80,7 @@ def fetch(locations: list[Location], quantities: list[int], browser=None) -> lis
                     price_chf_100l=price,
                     total_chf=(price * quantity / 100).quantize(Decimal("0.01")),
                     delivery_by=None,
+                    product_name=PRODUCT_NAMES.get(product, product),
                 ))
         log.info("roy | %s: %d offers", location.label, sum(o.location == location for o in offers))
     return offers

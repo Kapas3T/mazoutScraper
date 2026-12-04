@@ -37,6 +37,20 @@
         {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> {{ t('footer_stale') }}</span>{% endif %}
       {% endif %}
     </p>
+    {% if sources %}
+    <p class="footer-sources">
+      <span>{{ t('sources_label') }}</span>
+      {% for src in sources %}
+        <span class="src src-{{ src.status }}">
+          <span aria-hidden="true">{{ '✓' if src.status == 'ok' else ('✗' if src.status == 'error' else '–') }}</span>
+          <strong>{{ src.name }}</strong>
+          {% if src.status == 'ok' %}{{ t('src_ok_one') if src.offers == 1 else t('src_ok', n=src.offers) }} ({{ src.scraped_at|time }})
+          {% elif src.status == 'error' %}{{ t('src_error') }} ({{ src.scraped_at|time }})
+          {% else %}{{ t('src_disabled') }}{% endif %}
+        </span>
+      {% endfor %}
+    </p>
+    {% endif %}
     <p class="footer-meta">
       {% if build.version %}<span>{{ t('version') }} {{ build.version }}</span>{% endif %}
       {% if build.commit %}

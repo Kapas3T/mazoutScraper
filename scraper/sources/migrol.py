@@ -11,8 +11,8 @@ import logging
 from playwright.sync_api import Browser
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from common import (PAGE_TIMEOUT_MS, Location, Offer, normalise_product, parse_chf,
-                    parse_swiss_date, run_pages)
+from common import (PAGE_TIMEOUT_MS, Location, Offer, clean_product_name, normalise_product,
+                    parse_chf, parse_swiss_date, run_pages)
 
 NAME = "migrol"
 VENDOR = "Migrol"
@@ -89,6 +89,7 @@ def read_page(browser: Browser, location: Location, quantity: int) -> list[Offer
             price_chf_100l=price,
             total_chf=parse_chf(product.get("total")),
             delivery_by=parse_swiss_date(data.get("deliveryTo")),
+            product_name=clean_product_name(product["name"]),
         ))
     return offers
 

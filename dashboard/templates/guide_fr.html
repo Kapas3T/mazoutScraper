@@ -70,7 +70,7 @@
 <section id="tour">
   <h2>3. Faire le tour de la page</h2>
   <figure class="guide-figure">
-    <img src="{{ asset(img ~ 'overview-fr.png') }}" width="1200" height="1368" style="max-width:100%;height:auto"
+    <img src="{{ asset(img ~ 'overview-fr.png') }}" width="1200" height="1557" style="max-width:100%;height:auto"
          alt="La page des prix, avec des numéros sur chacune de ses parties">
     <figcaption>La page des prix (exemple). Les numéros renvoient à la liste ci-dessous.</figcaption>
   </figure>
@@ -119,6 +119,9 @@
           <td>Migrol GREENLIFE · Roy Greenlife · AGROLA 160</td></tr>
     </tbody>
   </table>
+  <p>Par défaut, le site affiche <span class="ui">Tous les produits</span> : tous les vendeurs et toutes les
+  qualités sur la même page. Choisissez <span class="ui">Eco</span> ou <span class="ui">Premium</span> pour ne
+  comparer qu'une qualité.</p>
   <p>Chaque vendeur donne un nom commercial à ses qualités ; le site les regroupe pour pouvoir les comparer.
   Tous les vendeurs ne proposent pas toujours les deux qualités. En cas de doute, demandez à votre
   chauffagiste quelle qualité convient à votre chaudière.</p>
@@ -150,6 +153,7 @@
   <h3>Les colonnes du tableau « Derniers prix »</h3>
   <dl class="columns">
     <dt>Vendeur</dt><dd>Le nom du vendeur. Le petit carré de couleur est la couleur de sa courbe dans le graphique.</dd>
+    <dt>Produit</dt><dd>La qualité (Eco ou Premium) et, en dessous, le nom que lui donne le vendeur (par exemple AGROLA 130).</dd>
     <dt>CHF / 100 L</dt><dd>Le prix pour 100 litres, TVA et livraison comprises.</dd>
     <dt>Total pour … L</dt><dd>Le prix de toute la commande, pour la quantité choisie.</dd>
     <dt>Livraison au plus tard</dt><dd>La date limite de livraison annoncée par le vendeur. Un tiret « — » signifie que le vendeur ne l'indique pas.</dd>
@@ -176,7 +180,8 @@
     <figcaption>En passant la souris sur le graphique (ou en le touchant du doigt), une bulle affiche tous les prix de ce moment-là.</figcaption>
   </figure>
   <ul>
-    <li>Chaque <strong>courbe de couleur</strong> est un vendeur (même couleur que le carré dans le tableau).</li>
+    <li>Chaque <strong>couleur</strong> est un vendeur (même couleur que le carré dans le tableau). Avec
+      « Tous les produits », la qualité <strong>Premium</strong> est en <strong>pointillés</strong>.</li>
     <li>Plus la courbe est <strong>haute</strong>, plus le mazout est <strong>cher</strong>.</li>
     <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.</li>
     <li>Choisissez <span class="ui">30 jours</span> ou <span class="ui">90 jours</span> pour voir la tendance.</li>
@@ -216,7 +221,9 @@
     <summary>Pourquoi ne vois-je pas les trois vendeurs pour ma localité ?</summary>
     <p>Roy Mazout et Diesel ne livre qu'autour de Villeret : à Lausanne ou Genève, par exemple, seuls Migrol
     et Agrola apparaissent. Un vendeur peut aussi ne pas proposer une qualité ou une quantité : Agrola, par
-    exemple, n'offre souvent que la qualité Eco.</p>
+    exemple, n'offre souvent que la qualité Eco. Vérifiez aussi que <span class="ui">Tous les produits</span>
+    est choisi. Tout en bas de la page, la ligne <strong>« Sources »</strong> indique l'état de chaque vendeur
+    lors du dernier relevé (✓ réussi, ✗ échec, – désactivé).</p>
   </details>
   <details>
     <summary>Ma commune n'est pas dans la liste. Que faire ?</summary>

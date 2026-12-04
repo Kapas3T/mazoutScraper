@@ -333,3 +333,10 @@ dl.columns dd, dl.glossary dd { margin: 0; }
   .appnav { order: 3; width: 100%; margin-right: 0; }
   .lang-switch { margin-left: auto; }
 }
+
+.product-name { display: block; color: var(--text-secondary); font-size: 12px; line-height: 1.2; }
+.footer-sources { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.footer-sources .src { white-space: nowrap; }
+.src-ok > span[aria-hidden] { color: var(--ok-ink); font-weight: 700; }
+.src-error > span[aria-hidden] { color: #dc3c3d; font-weight: 700; }
+.src-error strong { color: var(--text-primary); }

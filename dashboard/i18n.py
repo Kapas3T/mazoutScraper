@@ -40,6 +40,15 @@ TEXTS = {
 
     # filters
     "product":           {"fr": "Produit", "en": "Product"},
+    "all_products":      {"fr": "Tous les produits", "en": "All products"},
+    "offers_sub_all":    {"fr": "pour {qty} L à {place}", "en": "for {qty} L in {place}"},
+    "sources_label":     {"fr": "Sources :", "en": "Sources:"},
+    "src_ok":            {"fr": "{n} offres", "en": "{n} offers"},
+    "src_ok_one":        {"fr": "1 offre", "en": "1 offer"},
+    "src_error":         {"fr": "échec", "en": "failed"},
+    "src_disabled":      {"fr": "désactivé (absent de SOURCES)", "en": "disabled (not in SOURCES)"},
+    "src_error_notice":  {"fr": "Échec du dernier relevé pour {source} : {message}",
+                          "en": "The last collection from {source} failed: {message}"},
     "quantity":          {"fr": "Quantité", "en": "Quantity"},
     "period":            {"fr": "Période", "en": "Period"},
     "apply":             {"fr": "Appliquer", "en": "Apply"},
