@@ -46,6 +46,8 @@ TEXTS = {
     "src_ok":            {"fr": "{n} offres", "en": "{n} offers"},
     "src_ok_one":        {"fr": "1 offre", "en": "1 offer"},
     "src_error":         {"fr": "échec", "en": "failed"},
+    "src_none":          {"fr": "Le robot n'a encore signalé l'état d'aucun vendeur : il tourne probablement avec une ancienne version. Reconstruisez-le : docker compose up -d --build",
+                          "en": "The scraper hasn't reported any vendor status yet: it is probably running an older version. Rebuild it: docker compose up -d --build"},
     "src_disabled":      {"fr": "désactivé (absent de SOURCES)", "en": "disabled (not in SOURCES)"},
     "src_error_notice":  {"fr": "Échec du dernier relevé pour {source} : {message}",
                           "en": "The last collection from {source} failed: {message}"},

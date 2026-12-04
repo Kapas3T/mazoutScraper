@@ -412,6 +412,7 @@ Tout se règle dans `.env` (chaque variable a une valeur par défaut). Appliquer
 | `LOCATIONS`                   | `1003,1201,1700,2000` | NPA suivis ; `2300 La Chaux-de-Fonds` pour choisir une localité |
 | `QUANTITIES`                  | `1500,3000,5000`      | volumes relevés, en litres                                      |
 | `SOURCES`                     | `migrol,roy,agrola`   | sources actives                                                 |
+| `ROY_MAX_DISTANCE_KM`         | *(vide = 50)*         | distance max. pour Roy (sa page annonce 50 km, « sur demande si supérieur ») ; `0` = sans limite |
 | `SCRAPE_INTERVAL_MINUTES`     | `60`                  | fréquence des relevés                                           |
 | `START_TIME` / `END_TIME`     | `07:00` / `18:00`     | plage horaire des relevés (heure suisse, bornes comprises)      |
 | `DASHBOARD_BIND`              | `127.0.0.1`           | adresse d'écoute sur l'hôte (`0.0.0.0` = tout le réseau)        |
@@ -464,6 +465,17 @@ docker compose up -d --build                       # après une modification du 
 docker compose down                                # arrêt (données conservées)
 docker compose down -v                             # arrêt ET suppression des données
 docker network inspect mazout_net                  # voir le réseau privé du projet
+docker compose exec scraper grep -c source_runs scraper.py   # > 0 : le scraper tourne bien avec le code récent
+```
+
+Remettre le serveur **exactement** sur la version de GitHub (après un rebase ou des modifications
+faites sur le serveur ; `.env` n'est pas touché car ignoré par git) :
+
+```bash
+git branch sauvegarde-serveur      # garde une trace de l'état actuel, au cas où
+git fetch origin
+git reset --hard origin/main
+docker compose up -d --build
 ```
 
 Journal normal d'un relevé :
@@ -519,7 +531,8 @@ INFO Next run at Sat 05 Dec 07:00 (in 9h30)
 | `port is already allocated`                         | le port 8080 est pris par un autre service             | changer `DASHBOARD_PORT`                                         |
 | `migrol … attempt 2 failed` partout                 | site modifié ou inaccessible                           | `--dry-run`, puis adapter `sources/migrol.py`                    |
 | `roy failed: no price found on the page`            | page de Roy modifiée                                   | adapter les expressions de `sources/roy.py`                      |
-| Roy absent pour un NPA                              | NPA à plus de 50 km de Villeret, ou quantité > 5000 L  | normal                                                           |
+| Roy absent pour un NPA                              | NPA à plus de 50 km de Villeret, ou quantité > 5000 L  | si Roy vous livre quand même : `ROY_MAX_DISTANCE_KM=100` (ou `0`) dans `.env` |
+| ⚠ « Le robot n'a encore signalé l'état d'aucun vendeur » | le conteneur `scraper` tourne avec une ancienne version (pas de ligne « Sources ») | remettre le serveur sur la version GitHub (§ 10), puis `docker compose up -d --build` |
 | Agrola absent pour une quantité ou un NPA           | moins de 500 L, ou NPA non desservi en ligne           | normal (`agrola … no price offered` dans les journaux)           |
 | Agrola absent partout                               | `agrola` manque dans `SOURCES` de votre `.env`          | la ligne « Sources » du pied de page affiche « désactivé » : l'ajouter, puis `docker compose up -d` |
 | Un vendeur affiché « ✗ échec » (et ⚠ en haut de page) | toutes ses pages ont échoué au dernier relevé        | le message d'erreur est affiché ; détails : `docker compose logs scraper` |

@@ -37,6 +37,9 @@
         {% if stale %}<span class="stale"><span aria-hidden="true">⚠</span> {{ t('footer_stale') }}</span>{% endif %}
       {% endif %}
     </p>
+    {% if last_any and not sources %}
+    <p class="footer-sources"><span class="stale"><span aria-hidden="true">⚠</span> {{ t('src_none') }}</span></p>
+    {% endif %}
     {% if sources %}
     <p class="footer-sources">
       <span>{{ t('sources_label') }}</span>

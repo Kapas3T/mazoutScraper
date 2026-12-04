@@ -8,6 +8,7 @@ We fetch it once per run and apply it to every configured postcode inside the ra
 from __future__ import annotations
 
 import logging
+import os
 import re
 import urllib.request
 from decimal import Decimal
@@ -23,6 +24,9 @@ URL = "https://www.roy-mazout-diesel.ch/prix-mazout.php"
 BASE = resolve_location("2613 Villeret")
 DEFAULT_RADIUS_KM = 50
 NEEDS_BROWSER = False
+# The page says "Rayon : 50 km, sur demande si supérieur" (further on request). ROY_MAX_DISTANCE_KM
+# overrides that limit for postcodes Roy does deliver to: 100 = up to 100 km, 0 = no limit.
+MAX_DISTANCE_OVERRIDE = os.getenv("ROY_MAX_DISTANCE_KM", "").strip()
 
 log = logging.getLogger(__name__)
 
@@ -60,14 +64,18 @@ def fetch(locations: list[Location], quantities: list[int], browser=None) -> lis
     if not prices["products"]:
         raise RuntimeError("no price found on the page (layout changed?)")
 
+    max_km = float(prices["radius_km"])
+    if MAX_DISTANCE_OVERRIDE:
+        max_km = float(MAX_DISTANCE_OVERRIDE) or float("inf")
+
     offers: list[Offer] = []
     for location in locations:
         if location.lat is None or BASE.lat is None:
             continue
         km = distance_km((BASE.lat, BASE.lng), (location.lat, location.lng))
-        if km > prices["radius_km"]:
-            log.info("roy | %s: %.0f km from Villeret, outside the %d km delivery radius",
-                     location.label, km, prices["radius_km"])
+        if km > max_km:
+            log.info("roy | %s: %.0f km from Villeret, beyond the %.0f km limit "
+                     "(set ROY_MAX_DISTANCE_KM to include it)", location.label, km, max_km)
             continue
         for quantity in quantities:
             if prices["max_quantity"] and quantity > prices["max_quantity"]:
