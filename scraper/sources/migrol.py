@@ -7,13 +7,12 @@ Each product is a `.shop__material` block with name, price per 100 L and total.
 from __future__ import annotations
 
 import logging
-import time
 
 from playwright.sync_api import Browser
 from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-from common import (PAGE_TIMEOUT_MS, PAUSE_BETWEEN_PAGES_S, Location, Offer,
-                    normalise_product, parse_chf, parse_swiss_date)
+from common import (PAGE_TIMEOUT_MS, Location, Offer, normalise_product, parse_chf,
+                    parse_swiss_date, run_pages)
 
 NAME = "migrol"
 VENDOR = "Migrol"
@@ -95,16 +94,4 @@ def read_page(browser: Browser, location: Location, quantity: int) -> list[Offer
 
 
 def fetch(locations: list[Location], quantities: list[int], browser: Browser | None) -> list[Offer]:
-    offers: list[Offer] = []
-    for location in locations:
-        for quantity in quantities:
-            for attempt in (1, 2):
-                try:
-                    found = read_page(browser, location, quantity)
-                    log.info("migrol | %s | %d L: %d offers", location.label, quantity, len(found))
-                    offers.extend(found)
-                    break
-                except Exception as exc:
-                    log.warning("migrol | %s | %d L: attempt %d failed: %s", location.label, quantity, attempt, exc)
-            time.sleep(PAUSE_BETWEEN_PAGES_S)
-    return offers
+    return run_pages(NAME, locations, quantities, lambda location, quantity: read_page(browser, location, quantity))

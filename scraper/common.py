@@ -110,14 +110,37 @@ def parse_swiss_date(text: str | None) -> date | None:
 
 
 def normalise_product(name: str) -> str:
-    """Vendors name the same grades differently; map them so offers can be compared."""
+    """Vendors name the same grades differently; map them to two grades so offers can be compared:
+       Eco     = standard low-sulphur oil (Migrol ECO Plus, Roy Eco-Plus, AGROLA 130)
+       Premium = practically sulphur-free (Migrol GREENLIFE, Roy Greenlife, AGROLA 160)"""
     clean = re.sub(r"[®™]", "", name).strip()
     lowered = clean.casefold()
-    if "greenlife" in lowered:
-        return "Greenlife"
-    if "eco" in lowered:
-        return "Eco Plus"
-    return re.sub(r"^(migrol|mazout)\s+", "", clean, flags=re.I)
+    if "greenlife" in lowered or "premium" in lowered or re.search(r"\b160\b", lowered):
+        return "Premium"
+    if re.search(r"eco|öko|oeko|\b130\b", lowered):
+        return "Eco"
+    return re.sub(r"^(migrol|mazout|agrola)\s+", "", clean, flags=re.I)
+
+
+def run_pages(source: str, locations: list, quantities: list[int], read_page) -> list:
+    """Call read_page(location, quantity) for every combination: 2 attempts each, a pause between pages."""
+    import logging
+    import time as _time
+
+    log = logging.getLogger(source)
+    offers = []
+    for location in locations:
+        for quantity in quantities:
+            for attempt in (1, 2):
+                try:
+                    found = read_page(location, quantity)
+                    log.info("%s | %s | %d L: %d offers", source, location.label, quantity, len(found))
+                    offers.extend(found)
+                    break
+                except Exception as exc:
+                    log.warning("%s | %s | %d L: attempt %d failed: %s", source, location.label, quantity, attempt, exc)
+            _time.sleep(PAUSE_BETWEEN_PAGES_S)
+    return offers
 
 
 def html_to_text(html: str) -> str:
