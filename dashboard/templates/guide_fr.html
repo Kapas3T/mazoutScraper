@@ -183,8 +183,9 @@
     <li>Chaque <strong>couleur</strong> est un vendeur (même couleur que le carré dans le tableau). Avec
       « Tous les produits », la qualité <strong>Premium</strong> est en <strong>pointillés</strong>.</li>
     <li>Plus la courbe est <strong>haute</strong>, plus le mazout est <strong>cher</strong>.</li>
-    <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.{% if close_gaps and schedule.rests %}
-      Le robot se repose {{ schedule.rests }} : la courbe continue simplement par-dessus ces heures-là.{% endif %}</li>
+    <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.{% if collapse_gaps and schedule.rests %}
+      Le robot se repose {{ schedule.rests }} : ces heures-là sont retirées du graphique, les relevés y sont
+      donc régulièrement espacés et la courbe continue sans interruption.{% endif %}</li>
     <li>Choisissez <span class="ui">30 jours</span> ou <span class="ui">90 jours</span> pour voir la tendance.</li>
   </ul>
 </section>

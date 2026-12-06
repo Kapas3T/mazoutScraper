@@ -94,7 +94,7 @@ services:
       START_TIME: "${START_TIME:-07:00}"
       END_TIME: "${END_TIME:-18:00}"
       ONLY_INCLUDE_WORKDAYS: ${ONLY_INCLUDE_WORKDAYS:-true}
-      CLOSE_NO_DATA_GAP: ${CLOSE_NO_DATA_GAP:-true}
+      COLLAPSE_DATA_GAPS: ${COLLAPSE_DATA_GAPS:-true}
     networks: [net]
     ports:
       # 127.0.0.1 = reachable only from the server itself (reverse proxy, SSH tunnel).

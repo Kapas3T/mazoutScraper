@@ -179,8 +179,9 @@
     <li>Each <strong>colour</strong> is a vendor (same colour as its square in the table). With “All products”,
       the <strong>Premium</strong> grade is drawn <strong>dashed</strong>.</li>
     <li>The <strong>higher</strong> the line, the more <strong>expensive</strong> the oil.</li>
-    <li>A <strong>broken line</strong> means the vendor had no offer during that time.{% if close_gaps and schedule.rests %}
-      The robot rests {{ schedule.rests }}: the line simply carries on across those hours.{% endif %}</li>
+    <li>A <strong>broken line</strong> means the vendor had no offer during that time.{% if collapse_gaps and schedule.rests %}
+      The robot rests {{ schedule.rests }}: those hours are left out of the chart, so the measurements sit
+      evenly spaced and the line carries straight on.{% endif %}</li>
     <li>Pick <span class="ui">30 days</span> or <span class="ui">90 days</span> to see the trend.</li>
   </ul>
 </section>

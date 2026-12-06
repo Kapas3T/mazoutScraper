@@ -103,6 +103,26 @@
   const xMin = data.since ?? Math.min(...allPoints.map((p) => p[0]));
   const xMax = Math.max(data.now, ...allPoints.map((p) => p[0]));
 
+  // COLLAPSE_DATA_GAPS: each rest of the scraper (night, weekend) shrinks to a single run interval on the
+  // time axis, so the runs sit evenly spaced. toAxis(time) is the place of a real time on that axis;
+  // without rests it is the time itself. Tooltips and tick labels still show the real time.
+  const rests = data.rests || [];            // [[last run before, first run after], …] in ms, oldest first
+  const cutBefore = [];                      // time already cut out of the axis before each rest
+  let cut = 0;
+  for (const [a, b] of rests) { cutBefore.push(cut); cut += b - a - data.interval; }
+  const restAfter = (t) => {                 // index of the first rest ending after t (binary search)
+    let lo = 0, hi = rests.length;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (rests[mid][1] <= t) lo = mid + 1; else hi = mid; }
+    return lo;
+  };
+  const toAxis = (t) => {
+    const i = restAfter(t);
+    if (i === rests.length) return t - cut;
+    const [a, b] = rests[i];
+    return t <= a ? t - cutBefore[i] : a - cutBefore[i] + ((t - a) / (b - a)) * data.interval;
+  };
+  const axisMin = toAxis(xMin), axisMax = toAxis(xMax);
+
   // Ticks on round local times (every 1/2/3/6/12 h, 1/2/7/14 days…), not wherever the range starts.
   const HOUR = 3.6e6, DAY = 24 * HOUR;
   const steps = [HOUR, 2 * HOUR, 3 * HOUR, 6 * HOUR, 12 * HOUR, DAY, 2 * DAY, 7 * DAY, 14 * DAY, 30 * DAY, 91 * DAY];
@@ -114,10 +134,24 @@
     }).formatToParts(ms).map((x) => [x.type, x.value]));
     return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
   };
+  // On a collapsed axis, ticks closer than this would overlap: keep one.
+  const minTickGap = 0.7 * tickStep * ((axisMax - axisMin) / (xMax - xMin || 1));
   const roundTicks = () => {
     const off = tzOffset(xMin);
     const ticks = [];
-    for (let t = Math.ceil((xMin + off) / tickStep) * tickStep - off; t <= xMax; t += tickStep) ticks.push({ value: t });
+    for (let t = Math.ceil((xMin + off) / tickStep) * tickStep - off; t <= xMax; t += tickStep) {
+      // A tick inside a rest moves to the run that ends it (the next working morning), so its label stays true.
+      const rest = rests[restAfter(t)];
+      const time = rest && t > rest[0] ? rest[1] : t;
+      if (time > xMax) break;
+      const tick = { value: toAxis(time), time, moved: time !== t };
+      const prev = ticks[ticks.length - 1];
+      if (prev && tick.value - prev.value < minTickGap) {
+        if (tick.moved && !prev.moved) ticks[ticks.length - 1] = tick;   // the start of a day wins
+        continue;
+      }
+      ticks.push(tick);
+    }
     return ticks;
   };
 
@@ -149,7 +183,7 @@
     const few = s.points.filter((p) => p[1] !== null).length <= 24;
     return {
       label: labelOf(s),
-      data: s.points.map(([x, y]) => ({ x, y })),
+      data: s.points.map(([t, y]) => ({ x: toAxis(t), y, t })),
       borderDash: s.dashed ? [6, 4] : [],
       borderColor: color,
       backgroundColor: color,
@@ -229,12 +263,12 @@
       scales: {
         x: {
           type: "linear",
-          min: xMin,
-          max: xMax,
+          min: axisMin,
+          max: axisMax,
           grid: { display: false },
           border: { color: axis },
           afterBuildTicks: (scale) => { scale.ticks = roundTicks(); },
-          ticks: { color: ink2, font, maxRotation: 0, autoSkip: false, callback: (val) => fmtTick.format(val) },
+          ticks: { color: ink2, font, maxRotation: 0, autoSkip: false, callback: (val, i, ticks) => fmtTick.format(ticks[i].time) },
         },
         y: {
           grace: "8%",
@@ -270,7 +304,7 @@
           bodyFont: font,
           itemSort: (a, b) => a.parsed.y - b.parsed.y,
           callbacks: {
-            title: (items) => (items.length ? fmtFull.format(items[0].parsed.x) : ""),
+            title: (items) => (items.length ? fmtFull.format(items[0].raw.t) : ""),
             label: (item) => ` ${item.dataset.label}: CHF ${item.parsed.y.toFixed(2)} / 100 L`,
           },
         },

@@ -46,9 +46,10 @@ SOURCE_NAMES = {"migrol": "Migrol", "roy": "Roy Mazout et Diesel", "agrola": "Ag
 WINDOW = RunWindow(int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60")), os.getenv("START_TIME", "00:00"),
                    os.getenv("END_TIME", "23:59"), os.getenv("DISPLAY_TZ", "Europe/Zurich"),
                    workdays_only=os.getenv("ONLY_INCLUDE_WORKDAYS", "false").lower() in ("1", "true", "yes"))
-# CLOSE_NO_DATA_GAP: carry a vendor's line on across the nights (and weekends) without runs instead of
-# breaking it there. A run missing inside the window (scraper down, vendor without offer) still breaks it.
-CLOSE_NO_DATA_GAP = os.getenv("CLOSE_NO_DATA_GAP", "true").lower() in ("1", "true", "yes")
+# COLLAPSE_DATA_GAPS: squeeze the nights (and weekends) without runs out of the chart's time axis, each
+# down to one interval, so the runs sit evenly spaced and the lines carry straight on. A run missing
+# inside the window (scraper down, vendor without offer) keeps its real width and still breaks the line.
+COLLAPSE_DATA_GAPS = os.getenv("COLLAPSE_DATA_GAPS", "true").lower() in ("1", "true", "yes")
 SERIES_SLOTS = 8          # categorical palette size; vendors past this are drawn in neutral grey
 HISTORY_ROWS = 300
 
@@ -292,7 +293,7 @@ def inject_i18n():
     return {
         "build": BUILD,
         "schedule": schedule,
-        "close_gaps": CLOSE_NO_DATA_GAP,
+        "collapse_gaps": COLLAPSE_DATA_GAPS,
         "asset": asset,
         "lang": lang,
         "langs": LANGS,
@@ -346,22 +347,25 @@ def fetch_source_status(conn, cur) -> list[dict]:
     return sorted(rows, key=lambda r: order.index(r["source"]) if r["source"] in order else len(order))
 
 
+def epoch_ms(dt: datetime) -> int:
+    return int(dt.timestamp() * 1000)
+
+
 def chart_points(rows: list[tuple[datetime, float]]) -> list[list]:
     """One line's [ms, price] points, with a [ms, None] break where the vendor had no price for a while
     (more than 2.5 × its usual spacing), so the line isn't drawn straight across a missing stretch.
-    With CLOSE_NO_DATA_GAP, only the time inside the collection window counts: the nights and weekends
+    With COLLAPSE_DATA_GAPS, only the time inside the collection window counts: the nights and weekends
     when the scraper rests never break the line, an outage during the day still does."""
     def spacing(a: datetime, b: datetime) -> float:
-        return (WINDOW.active_between(a, b) if CLOSE_NO_DATA_GAP else b - a).total_seconds()
+        return (WINDOW.active_between(a, b) if COLLAPSE_DATA_GAPS else b - a).total_seconds()
 
     gaps = [spacing(a, b) for (a, _), (b, _) in zip(rows, rows[1:])]
     usual = sorted(gaps)[len(gaps) // 2] if gaps else 0
-    ms = lambda dt: int(dt.timestamp() * 1000)
     points = []
     for i, (at, price) in enumerate(rows):
         if i and usual and gaps[i - 1] > 2.5 * usual:
-            points.append([ms(rows[i - 1][0] + (at - rows[i - 1][0]) / 2), None])
-        points.append([ms(at), price])
+            points.append([epoch_ms(rows[i - 1][0] + (at - rows[i - 1][0]) / 2), None])
+        points.append([epoch_ms(at), price])
     return points
 
 
@@ -457,6 +461,9 @@ def index():
     for row in history:
         key = (row["vendor"], row["product"] if product == ALL_PRODUCTS else None)
         series.setdefault(key, []).append((row["scraped_at"], float(row["price_chf_100l"])))
+    now = datetime.now(timezone.utc)
+    # The scraper's rests over the chart's time span, for the browser to squeeze out of the time axis.
+    rests = WINDOW.rests_between(since or history[0]["scraped_at"], now) if COLLAPSE_DATA_GAPS and history else []
     chart = {
         "series": [
             {"label": vendor if grade is None else f"{vendor} · {grade}",
@@ -465,8 +472,10 @@ def index():
              "points": chart_points(rows)}
             for (vendor, grade), rows in sorted(series.items(), key=lambda kv: (slots[kv[0][0]], kv[0][1] or ""))
         ],
-        "since": int(since.timestamp() * 1000) if since else None,
-        "now": int(datetime.now(timezone.utc).timestamp() * 1000),
+        "since": epoch_ms(since) if since else None,
+        "now": epoch_ms(now),
+        "rests": [[epoch_ms(a), epoch_ms(b)] for a, b in rests],
+        "interval": int(WINDOW.interval.total_seconds() * 1000),
         "tz": str(TZ),
     }
 

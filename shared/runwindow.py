@@ -93,6 +93,29 @@ class RunWindow:
         return [(at(day, time(0, 0)), at(day, self.end)),
                 (at(day, self.start), at(day + timedelta(days=1), time(0, 0)))]
 
+    def _runs_of(self, day: date) -> list[tuple[datetime, datetime]]:
+        """First and last run time (UTC) of each unbroken series of runs on one local day: two when the
+        window crosses midnight. The same run times as _slots_of, without listing every one."""
+        if not self.runs_on(day):
+            return []
+        step = int(self.interval.total_seconds()) // 60
+        lo, hi = self.start.hour * 60 + self.start.minute, self.end.hour * 60 + self.end.minute
+        spans = [(lo, hi)] if lo <= hi else [(0, hi), (lo, 24 * 60 - 1)]
+        at = lambda m: ((datetime.combine(day, time(0, 0)) + timedelta(minutes=m))
+                        .replace(tzinfo=self.tz).astimezone(timezone.utc))
+        firsts_lasts = ((-(-a // step) * step, b // step * step) for a, b in spans)
+        return [(at(first), at(last)) for first, last in firsts_lasts if first <= last]
+
+    def rests_between(self, a: datetime, b: datetime) -> list[tuple[datetime, datetime]]:
+        """The scraper's rests (nights, weekends) that overlap the time from `a` to `b`, oldest first, each
+        as (last run before it, first run after it): two runs more than one interval apart. Empty when it
+        runs around the clock."""
+        first_day = a.astimezone(self.tz).date() - timedelta(days=7)
+        days = (b.astimezone(self.tz).date() - first_day).days + 8
+        runs = [run for n in range(days) for run in self._runs_of(first_day + timedelta(days=n))]
+        return [(last, nxt) for (_, last), (nxt, _) in zip(runs, runs[1:])
+                if nxt - last > self.interval and last < b and nxt > a]
+
     def active_between(self, a: datetime, b: datetime) -> timedelta:
         """How much of the time from `a` to `b` lies inside the window: the time during which runs were
         expected. Nights outside the window (and weekends, with workdays only) count for nothing."""

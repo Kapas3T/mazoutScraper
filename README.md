@@ -349,7 +349,7 @@ les deux qualités ; Premium en pointillés dans le graphique),
 | Filtres                  | produit, quantité, période (24 h, 7 j, 30 j, 90 j, tout), appliqués dès qu'on les change     |
 | Tuiles                   | offre la moins chère, nombre d'offres, heure du dernier relevé                               |
 | *Latest prices*          | dernier relevé ; **cliquer sur un en-tête trie la colonne** (▲/▼)                            |
-| *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée ; la courbe s'interrompt si des relevés prévus manquent, mais continue par-dessus les nuits et week-ends sans relevé (`CLOSE_NO_DATA_GAP`) |
+| *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée ; la courbe s'interrompt si des relevés prévus manquent ; les nuits et week-ends sans relevé sont retirés de l'axe du temps, les relevés y sont régulièrement espacés (`COLLAPSE_DATA_GAPS`) |
 | *All measurements*       | toutes les lignes de la période (300 maximum dans le tableau), triables                      |
 | Pied de page             | ligne **Sources** (état de chaque vendeur au dernier relevé : ✓ offres, ✗ échec + message, – désactivé), horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit et le week-end hors plage ne comptent pas) |
 
@@ -421,7 +421,7 @@ Tout se règle dans `.env` (chaque variable a une valeur par défaut). Appliquer
 | `SCRAPE_INTERVAL_MINUTES`     | `60`                  | fréquence des relevés                                           |
 | `START_TIME` / `END_TIME`     | `07:00` / `18:00`     | plage horaire des relevés (heure suisse, bornes comprises)      |
 | `ONLY_INCLUDE_WORKDAYS`       | `true`                | `true` = pas de relevé le samedi ni le dimanche                 |
-| `CLOSE_NO_DATA_GAP`           | `true`                | `true` = les courbes continuent par-dessus les nuits et week-ends sans relevé ; `false` = elles s'y interrompent |
+| `COLLAPSE_DATA_GAPS`          | `true`                | `true` = les nuits et week-ends sans relevé sont retirés de l'axe du temps du graphique (chacun réduit à un intervalle, relevés régulièrement espacés) ; `false` = axe du temps réel, les courbes s'y interrompent |
 | `DASHBOARD_BIND`              | `127.0.0.1`           | adresse d'écoute sur l'hôte (`0.0.0.0` = tout le réseau)        |
 | `DASHBOARD_PORT`              | `8080`                | port du tableau de bord sur l'hôte                              |
 | `POSTGRES_DB/USER/PASSWORD`   | `mazout`              | identifiants de la base                                         |
