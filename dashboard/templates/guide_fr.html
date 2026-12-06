@@ -183,7 +183,8 @@
     <li>Chaque <strong>couleur</strong> est un vendeur (même couleur que le carré dans le tableau). Avec
       « Tous les produits », la qualité <strong>Premium</strong> est en <strong>pointillés</strong>.</li>
     <li>Plus la courbe est <strong>haute</strong>, plus le mazout est <strong>cher</strong>.</li>
-    <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.</li>
+    <li>Une <strong>courbe interrompue</strong> signifie que le vendeur n'avait pas d'offre pendant ce temps.{% if close_gaps and schedule.rests %}
+      Le robot se repose {{ schedule.rests }} : la courbe continue simplement par-dessus ces heures-là.{% endif %}</li>
     <li>Choisissez <span class="ui">30 jours</span> ou <span class="ui">90 jours</span> pour voir la tendance.</li>
   </ul>
 </section>
@@ -232,8 +233,8 @@
   </details>
   <details>
     <summary>À quelle fréquence les prix sont-ils mis à jour ?</summary>
-    <p>{{ schedule.text }}{% if not schedule.always %} La nuit, les vendeurs ne changent pas leurs prix :
-    le robot se repose.{% endif %} L'heure du dernier relevé est indiquée dans le résumé (repère 4) et en bas
+    <p>{{ schedule.text }}{% if schedule.rests %} {{ schedule.rests|capitalize }}, les vendeurs ne changent pas
+    leurs prix : le robot se repose.{% endif %} L'heure du dernier relevé est indiquée dans le résumé (repère 4) et en bas
     de la page.</p>
   </details>
   <details>

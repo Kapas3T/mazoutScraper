@@ -36,8 +36,10 @@ SOURCES = env_list("SOURCES", ",".join(REGISTRY))
 INTERVAL_MINUTES = int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60"))
 RUN_ON_START = os.getenv("RUN_ON_START", "true").lower() in ("1", "true", "yes")
 # Runs only happen between START_TIME and END_TIME (local time, both included); default: all day.
+# ONLY_INCLUDE_WORKDAYS: no runs on Saturdays and Sundays (vendors don't change their prices then).
+WORKDAYS_ONLY = os.getenv("ONLY_INCLUDE_WORKDAYS", "false").lower() in ("1", "true", "yes")
 WINDOW = RunWindow(INTERVAL_MINUTES, os.getenv("START_TIME", "00:00"), os.getenv("END_TIME", "23:59"),
-                   os.getenv("TZ", "Europe/Zurich"))
+                   os.getenv("TZ", "Europe/Zurich"), workdays_only=WORKDAYS_ONLY)
 # Empty = use the standard PGHOST/PGPORT/PGDATABASE/PGUSER/PGPASSWORD variables (set by docker-compose).
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 
@@ -204,7 +206,9 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, stream=sys.stdout,
                         format="%(asctime)s %(levelname)s %(message)s")
     log.info("Locations=%s quantities=%s sources=%s", [l.label for l in LOCATIONS], QUANTITIES, SOURCES)
-    log.info("Schedule: every %d min, %s", INTERVAL_MINUTES, "all day" if WINDOW.always else f"between {WINDOW.start:%H:%M} and {WINDOW.end:%H:%M} ({WINDOW.tz.key})")
+    log.info("Schedule: every %d min, %s%s", INTERVAL_MINUTES,
+             "all day" if WINDOW.always else f"between {WINDOW.start:%H:%M} and {WINDOW.end:%H:%M} ({WINDOW.tz.key})",
+             ", Monday to Friday only" if WINDOW.workdays_only else ", every day")
     for location in LOCATIONS:
         if location.lat is None:
             log.warning("Postcode %s is not in data/ch_postal_codes.csv: distance-based sources will skip it",
@@ -217,7 +221,7 @@ def main() -> None:
         run_once(args.dry_run)
         return
 
-    # RUN_ON_START: run right away inside the window. Outside it (prices don't change at night), only
+    # RUN_ON_START: run right away inside the window. Outside it (night, weekend), only
     # when the .env added something never collected yet, so a new source or postcode shows up at once.
     first = RUN_ON_START and WINDOW.contains(datetime.now(timezone.utc))
     if RUN_ON_START and not first and not args.dry_run:

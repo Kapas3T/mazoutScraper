@@ -179,7 +179,8 @@
     <li>Each <strong>colour</strong> is a vendor (same colour as its square in the table). With “All products”,
       the <strong>Premium</strong> grade is drawn <strong>dashed</strong>.</li>
     <li>The <strong>higher</strong> the line, the more <strong>expensive</strong> the oil.</li>
-    <li>A <strong>broken line</strong> means the vendor had no offer during that time.</li>
+    <li>A <strong>broken line</strong> means the vendor had no offer during that time.{% if close_gaps and schedule.rests %}
+      The robot rests {{ schedule.rests }}: the line simply carries on across those hours.{% endif %}</li>
     <li>Pick <span class="ui">30 days</span> or <span class="ui">90 days</span> to see the trend.</li>
   </ul>
 </section>
@@ -227,7 +228,7 @@
   </details>
   <details>
     <summary>How often are prices updated?</summary>
-    <p>{{ schedule.text }}{% if not schedule.always %} Vendors don't change their prices at night, so the
+    <p>{{ schedule.text }}{% if schedule.rests %} Vendors don't change their prices {{ schedule.rests }}, so the
     robot rests.{% endif %} The time of the last measurement is shown in the summary (marker 4) and at the
     bottom of the page.</p>
   </details>

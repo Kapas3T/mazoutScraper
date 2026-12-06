@@ -62,6 +62,7 @@ services:
       SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
       START_TIME: "${START_TIME:-07:00}"
       END_TIME: "${END_TIME:-18:00}"
+      ONLY_INCLUDE_WORKDAYS: ${ONLY_INCLUDE_WORKDAYS:-true}
       RUN_ON_START: ${RUN_ON_START:-true}
       PAGE_TIMEOUT_SECONDS: ${PAGE_TIMEOUT_SECONDS:-45}
       PAUSE_BETWEEN_PAGES_SECONDS: ${PAUSE_BETWEEN_PAGES_SECONDS:-2}
@@ -92,6 +93,8 @@ services:
       SCRAPE_INTERVAL_MINUTES: ${SCRAPE_INTERVAL_MINUTES:-60}
       START_TIME: "${START_TIME:-07:00}"
       END_TIME: "${END_TIME:-18:00}"
+      ONLY_INCLUDE_WORKDAYS: ${ONLY_INCLUDE_WORKDAYS:-true}
+      CLOSE_NO_DATA_GAP: ${CLOSE_NO_DATA_GAP:-true}
     networks: [net]
     ports:
       # 127.0.0.1 = reachable only from the server itself (reverse proxy, SSH tunnel).

@@ -121,18 +121,6 @@
     return ticks;
   };
 
-  // Break a line where a vendor had no offer for a while, instead of drawing straight across.
-  const withGaps = (points) => {
-    const diffs = points.slice(1).map((p, i) => p[0] - points[i][0]).sort((a, b) => a - b);
-    const usual = diffs.length ? diffs[Math.floor(diffs.length / 2)] : 0;
-    const out = [];
-    points.forEach(([x, y], i) => {
-      if (i && usual && x - points[i - 1][0] > 2.5 * usual) out.push({ x: (x + points[i - 1][0]) / 2, y: null });
-      out.push({ x, y });
-    });
-    return out;
-  };
-
   const fmtTick = new Intl.DateTimeFormat(T.locale || "en-GB", tickStep < DAY
     ? { timeZone: data.tz, hour: "2-digit", minute: "2-digit" }
     : { timeZone: data.tz, day: "numeric", month: "short" });
@@ -156,10 +144,12 @@
 
   const datasets = data.series.map((s) => {
     const color = colorOf(s);
-    const few = s.points.length <= 24;          // sparse data: show 8px markers so single points are visible
+    // Sparse data: show 8px markers so single points are visible. A null price is a break in the line,
+    // where the vendor had no offer for a while (placed by the server, which knows the schedule).
+    const few = s.points.filter((p) => p[1] !== null).length <= 24;
     return {
       label: labelOf(s),
-      data: withGaps(s.points),
+      data: s.points.map(([x, y]) => ({ x, y })),
       borderDash: s.dashed ? [6, 4] : [],
       borderColor: color,
       backgroundColor: color,

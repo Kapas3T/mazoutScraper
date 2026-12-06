@@ -138,7 +138,7 @@ flowchart TB
 │       ├── agrola.py           # Agrola : navigateur headless (calculateur fenaco)
 │       └── roy.py              # Roy Mazout : simple requête HTTP
 ├── shared/
-│   └── runwindow.py            # quand relever (intervalle + START_TIME/END_TIME), utilisé par les 2 images
+│   └── runwindow.py            # quand relever (intervalle, START_TIME/END_TIME, jours ouvrables), utilisé par les 2 images
 └── dashboard/
     ├── Dockerfile
     ├── app.py                  # routes, requêtes SQL, choix de la langue, « Près de chez moi »
@@ -192,9 +192,10 @@ flowchart LR
 ```
 
 Exemple avec `START_TIME=07:00` et `END_TIME=18:00` : relevés à 07:00, 08:00 … 18:00, puis
-attente jusqu'à 07:00 le lendemain (les vendeurs ne changent pas leurs prix la nuit). Une plage qui
-passe minuit (22:00–06:00) fonctionne aussi ; `00:00`–`23:59` = toute la journée. Le test manuel
-`--once --dry-run` ignore la plage.
+attente jusqu'à 07:00 le lendemain (les vendeurs ne changent pas leurs prix la nuit). Avec
+`ONLY_INCLUDE_WORKDAYS=true` (défaut), pas de relevé le samedi ni le dimanche : après vendredi 18:00,
+le suivant est lundi 07:00. Une plage qui passe minuit (22:00–06:00) fonctionne aussi ;
+`00:00`–`23:59` = toute la journée. Le test manuel `--once --dry-run` ignore la plage.
 
 ### 6.2 Un relevé, étape par étape
 
@@ -232,7 +233,7 @@ Une source en panne n'empêche pas les autres d'enregistrer leurs prix. Chaque r
 aussi l'état de chaque source dans la table `source_runs` (ok / error / disabled), affiché en pied
 de page du tableau de bord.
 
-**Rattrapage au démarrage** : hors plage horaire, `RUN_ON_START` lance quand même un relevé si une
+**Rattrapage au démarrage** : hors plage horaire (nuit, week-end), `RUN_ON_START` lance quand même un relevé si une
 source activée n'a jamais réussi ou si un NPA n'a encore aucun prix (ajout récent dans `.env`).
 
 ### 6.3 Extraction
@@ -344,9 +345,9 @@ les deux qualités ; Premium en pointillés dans le graphique),
 | Filtres                  | produit, quantité, période (24 h, 7 j, 30 j, 90 j, tout), appliqués dès qu'on les change     |
 | Tuiles                   | offre la moins chère, nombre d'offres, heure du dernier relevé                               |
 | *Latest prices*          | dernier relevé ; **cliquer sur un en-tête trie la colonne** (▲/▼)                            |
-| *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée                 |
+| *Price per 100 litres…*  | une courbe par vendeur ; le survol affiche tous les prix de l'heure survolée ; la courbe s'interrompt si des relevés prévus manquent, mais continue par-dessus les nuits et week-ends sans relevé (`CLOSE_NO_DATA_GAP`) |
 | *All measurements*       | toutes les lignes de la période (300 maximum dans le tableau), triables                      |
-| Pied de page             | ligne **Sources** (état de chaque vendeur au dernier relevé : ✓ offres, ✗ échec + message, – désactivé), horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit hors plage ne compte pas) |
+| Pied de page             | ligne **Sources** (état de chaque vendeur au dernier relevé : ✓ offres, ✗ échec + message, – désactivé), horaire des relevés, heure des dernières données ; ⚠ si les **deux derniers relevés prévus** manquent (la nuit et le week-end hors plage ne comptent pas) |
 
 ### 8.2 Bouton « Près de chez moi »
 
@@ -415,6 +416,8 @@ Tout se règle dans `.env` (chaque variable a une valeur par défaut). Appliquer
 | `ROY_MAX_DISTANCE_KM`         | *(vide = 50)*         | distance max. pour Roy (sa page annonce 50 km, « sur demande si supérieur ») ; `0` = sans limite |
 | `SCRAPE_INTERVAL_MINUTES`     | `60`                  | fréquence des relevés                                           |
 | `START_TIME` / `END_TIME`     | `07:00` / `18:00`     | plage horaire des relevés (heure suisse, bornes comprises)      |
+| `ONLY_INCLUDE_WORKDAYS`       | `true`                | `true` = pas de relevé le samedi ni le dimanche                 |
+| `CLOSE_NO_DATA_GAP`           | `true`                | `true` = les courbes continuent par-dessus les nuits et week-ends sans relevé ; `false` = elles s'y interrompent |
 | `DASHBOARD_BIND`              | `127.0.0.1`           | adresse d'écoute sur l'hôte (`0.0.0.0` = tout le réseau)        |
 | `DASHBOARD_PORT`              | `8080`                | port du tableau de bord sur l'hôte                              |
 | `POSTGRES_DB/USER/PASSWORD`   | `mazout`              | identifiants de la base                                         |
@@ -500,7 +503,8 @@ INFO Next run at Sat 05 Dec 07:00 (in 9h30)
   `0 offers` ou des *timeouts* dans les journaux, ⚠ en pied de page. À revoir dans
   `sources/migrol.py` (`.shop__material…`), `sources/agrola.py` (`#postalCodeNpaId`, bloc de
   l'image produit) ou `sources/roy.py` (expressions).
-- **Pas de relevé la nuit** (hors `START_TIME`–`END_TIME`) : c'est voulu, les prix ne changent pas.
+- **Pas de relevé la nuit** (hors `START_TIME`–`END_TIME`) **ni le week-end** (`ONLY_INCLUDE_WORKDAYS`) :
+  c'est voulu, les prix ne changent pas. Les jours fériés ne sont pas sautés.
 - **Prix** : en **CHF par 100 L**, TVA, livraison et taxes CO₂ comprises, tels qu'affichés par
   les vendeurs. Les prix de Roy hors 2'500–5'000 L sont **calculés** (prix publié + grille).
 - **Heures** : stockées en UTC, affichées à l'heure de Zurich.
@@ -536,7 +540,7 @@ INFO Next run at Sat 05 Dec 07:00 (in 9h30)
 | Agrola absent pour une quantité ou un NPA           | moins de 500 L, ou NPA non desservi en ligne           | normal (`agrola … no price offered` dans les journaux)           |
 | Agrola absent partout                               | `agrola` manque dans `SOURCES` de votre `.env`          | la ligne « Sources » du pied de page affiche « désactivé » : l'ajouter, puis `docker compose up -d` |
 | Un vendeur affiché « ✗ échec » (et ⚠ en haut de page) | toutes ses pages ont échoué au dernier relevé        | le message d'erreur est affiché ; détails : `docker compose logs scraper` |
-| Aucun nouveau prix le soir ou la nuit                | hors de la plage `START_TIME`–`END_TIME`               | normal ; le journal indique `Next run at … 07:00`                |
+| Aucun nouveau prix le soir, la nuit ou le week-end   | hors de la plage `START_TIME`–`END_TIME`, ou samedi/dimanche avec `ONLY_INCLUDE_WORKDAYS=true` | normal ; le journal indique `Next run at … 07:00`                |
 | `Postcode XXXX is not in data/ch_postal_codes.csv`  | NPA inconnu de GeoNames                                | vérifier le NPA ; Migrol fonctionne quand même                   |
 | Graphique absent, tableaux présents                 | CDN jsDelivr bloqué                                    | autoriser `cdn.jsdelivr.net` ou héberger Chart.js dans `static/` |
 | Chromium plante, le conteneur redémarre             | limite mémoire atteinte                                | augmenter `memory` du scraper dans `docker-compose.yml`          |

@@ -44,7 +44,11 @@ SOURCE_NAMES = {"migrol": "Migrol", "roy": "Roy Mazout et Diesel", "agrola": "Ag
 # Same schedule as the scraper (same environment variables): used to tell visitors when prices are
 # collected, and to warn only when an expected run is really missing (not every night after END_TIME).
 WINDOW = RunWindow(int(os.getenv("SCRAPE_INTERVAL_MINUTES", "60")), os.getenv("START_TIME", "00:00"),
-                   os.getenv("END_TIME", "23:59"), os.getenv("DISPLAY_TZ", "Europe/Zurich"))
+                   os.getenv("END_TIME", "23:59"), os.getenv("DISPLAY_TZ", "Europe/Zurich"),
+                   workdays_only=os.getenv("ONLY_INCLUDE_WORKDAYS", "false").lower() in ("1", "true", "yes"))
+# CLOSE_NO_DATA_GAP: carry a vendor's line on across the nights (and weekends) without runs instead of
+# breaking it there. A run missing inside the window (scraper down, vendor without offer) still breaks it.
+CLOSE_NO_DATA_GAP = os.getenv("CLOSE_NO_DATA_GAP", "true").lower() in ("1", "true", "yes")
 SERIES_SLOTS = 8          # categorical palette size; vendors past this are drawn in neutral grey
 HISTORY_ROWS = 300
 
@@ -278,12 +282,17 @@ def inject_i18n():
 
     every = (translate("every_hour", lang) if WINDOW.interval == timedelta(hours=1)
              else translate("every_n_min", lang, n=int(WINDOW.interval.total_seconds() // 60)))
+    days = translate("schedule_workdays", lang) if WINDOW.workdays_only else ""
     schedule = {"every": every, "start": f"{WINDOW.start:%H:%M}", "end": f"{WINDOW.end:%H:%M}", "always": WINDOW.always}
-    schedule["text"] = (translate("schedule_always", lang, every=every) if WINDOW.always
-                        else translate("schedule_window", lang, **schedule))
+    schedule["text"] = (translate("schedule_always", lang, every=every, days=days) if WINDOW.always
+                        else translate("schedule_window", lang, days=days, **schedule))
+    # When the scraper rests ("at night", "at weekends"…), for the guide; None if it never does.
+    rests = ("night" if not WINDOW.always else "") + ("weekend" if WINDOW.workdays_only else "")
+    schedule["rests"] = translate(f"rests_{rests}", lang) if rests else None
     return {
         "build": BUILD,
         "schedule": schedule,
+        "close_gaps": CLOSE_NO_DATA_GAP,
         "asset": asset,
         "lang": lang,
         "langs": LANGS,
@@ -335,6 +344,25 @@ def fetch_source_status(conn, cur) -> list[dict]:
     for row in rows:
         row["name"] = SOURCE_NAMES.get(row["source"], row["source"])
     return sorted(rows, key=lambda r: order.index(r["source"]) if r["source"] in order else len(order))
+
+
+def chart_points(rows: list[tuple[datetime, float]]) -> list[list]:
+    """One line's [ms, price] points, with a [ms, None] break where the vendor had no price for a while
+    (more than 2.5 × its usual spacing), so the line isn't drawn straight across a missing stretch.
+    With CLOSE_NO_DATA_GAP, only the time inside the collection window counts: the nights and weekends
+    when the scraper rests never break the line, an outage during the day still does."""
+    def spacing(a: datetime, b: datetime) -> float:
+        return (WINDOW.active_between(a, b) if CLOSE_NO_DATA_GAP else b - a).total_seconds()
+
+    gaps = [spacing(a, b) for (a, _), (b, _) in zip(rows, rows[1:])]
+    usual = sorted(gaps)[len(gaps) // 2] if gaps else 0
+    ms = lambda dt: int(dt.timestamp() * 1000)
+    points = []
+    for i, (at, price) in enumerate(rows):
+        if i and usual and gaps[i - 1] > 2.5 * usual:
+            points.append([ms(rows[i - 1][0] + (at - rows[i - 1][0]) / 2), None])
+        points.append([ms(at), price])
+    return points
 
 
 def render_empty():
@@ -428,14 +456,14 @@ def index():
     series: dict[tuple, list] = {}
     for row in history:
         key = (row["vendor"], row["product"] if product == ALL_PRODUCTS else None)
-        series.setdefault(key, []).append([int(row["scraped_at"].timestamp() * 1000), float(row["price_chf_100l"])])
+        series.setdefault(key, []).append((row["scraped_at"], float(row["price_chf_100l"])))
     chart = {
         "series": [
             {"label": vendor if grade is None else f"{vendor} · {grade}",
              "slot": slots[vendor] if slots[vendor] < SERIES_SLOTS else None,
              "dashed": grade is not None and grade != "Eco",
-             "points": pts}
-            for (vendor, grade), pts in sorted(series.items(), key=lambda kv: (slots[kv[0][0]], kv[0][1] or ""))
+             "points": chart_points(rows)}
+            for (vendor, grade), rows in sorted(series.items(), key=lambda kv: (slots[kv[0][0]], kv[0][1] or ""))
         ],
         "since": int(since.timestamp() * 1000) if since else None,
         "now": int(datetime.now(timezone.utc).timestamp() * 1000),
