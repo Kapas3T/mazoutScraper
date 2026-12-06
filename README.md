@@ -1,5 +1,9 @@
 # Suivi des prix du mazout – Suisse romande
 
+---
+# DISCLAIMER : Ce projet est en majeure partie codé par une IA génératve.
+---
+
 Un robot relève **à heure fixe** (par défaut chaque heure, de 7 h à 18 h) les prix du mazout publiés par les vendeurs suisses, pour
 les codes postaux (NPA) et les quantités choisis : **vendeur, produit, quantité, prix en CHF par
 100 L, prix total, date de livraison et heure de la mesure**. Il les enregistre dans PostgreSQL,
