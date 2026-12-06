@@ -1,7 +1,7 @@
 # Suivi des prix du mazout – Suisse romande
 
 ---
-# DISCLAIMER : Ce projet est en majeure partie codé par une IA génératve.
+# DISCLAIMER : Ce projet est en majeure partie codé par IA.
 ---
 
 Un robot relève **à heure fixe** (par défaut chaque heure, de 7 h à 18 h) les prix du mazout publiés par les vendeurs suisses, pour
