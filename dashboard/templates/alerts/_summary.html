@@ -1,0 +1,16 @@
+{#- One alert in a sentence and chips: "2000 Neuchâtel · Eco · 3000 L  [below 95.00 CHF] [−3 % within 7 days]".
+    Import with context (it needs t). -#}
+{%- macro period(days) %}{{ t('days_1') if days == 1 else t('days_n', n=days) }}{% endmacro -%}
+
+{% macro summary(a) -%}
+<div class="alert-what">
+  <strong>{{ a.postal_code }} {{ a.locality }}</strong>
+  <span class="muted-inline">· {{ a.product or t('all_products') }} · {{ a.quantity_l }} L</span>
+  {% if not a.confirmed_at %}<span class="badge badge-pending">{{ t('alert_pending') }}</span>{% endif %}
+</div>
+<ul class="chips">
+  {% if a.threshold_chf is not none %}<li>{{ t('chip_threshold', price=a.threshold_chf|chf) }}</li>{% endif %}
+  {% if a.drop_pct is not none %}<li>{{ t('chip_drop', pct=a.drop_pct|number, period=period(a.drop_days)) }}</li>{% endif %}
+  {% if a.low_days is not none %}<li>{{ t('chip_low', period=period(a.low_days)) }}</li>{% endif %}
+</ul>
+{%- endmacro %}

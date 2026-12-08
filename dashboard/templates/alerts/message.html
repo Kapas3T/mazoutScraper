@@ -1,0 +1,17 @@
+{#- A short page with a title and a message: inbox check, unsubscribed, invalid link. -#}
+{% extends "base.html" %}
+
+{% block title %}{{ title }} · {{ t('site_title') }}{% endblock %}
+{% block body_class %}page-narrow{% endblock %}
+
+{% block content %}
+<section class="card message">
+  <h1>{{ title }}</h1>
+  <p>{{ text }}</p>
+  {% if note %}<p class="muted">{{ note }}</p>{% endif %}
+  <p class="form-actions">
+    {% if new_link %}<a class="btn btn-primary" href="{{ url_for('alerts.new', lang=lang) }}">{{ t('alert_cta') }}</a>{% endif %}
+    <a class="btn" href="{{ url_for('index', lang=lang) }}">{{ t('back_to_prices') }}</a>
+  </p>
+</section>
+{% endblock %}

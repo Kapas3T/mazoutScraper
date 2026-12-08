@@ -70,7 +70,7 @@ flowchart LR
     S -- "1. lit les prix, chaque heure" --> MG
     S -- "1. lit les prix, chaque heure" --> RY
     S -- "2. INSERT" --> D
-    W -- "3. SELECT" --> D
+    W -- "3. SELECT<br/>+ inscriptions aux alertes" --> D
     P --> W
     U -- "4. GET /" --> P
     U -. "librairie du graphique" .-> CDN
@@ -80,7 +80,7 @@ flowchart LR
 |-------------|-----------------------------------------------|----------------------------------------|------------------------------------|
 | `db`        | `postgres:16-alpine`                          | stocke les mesures                     | aucun                              |
 | `scraper`   | `mcr.microsoft.com/playwright/python:v1.65.3` | relève les prix, crée la table         | aucun (sortie Internet seulement)  |
-| `dashboard` | `python:3.12-slim`                            | affiche les données (lecture seule)    | `DASHBOARD_BIND:DASHBOARD_PORT`    |
+| `dashboard` | `python:3.12-slim`                            | affiche les données, gère les alertes  | `DASHBOARD_BIND:DASHBOARD_PORT`    |
 
 Le scraper et le tableau de bord ne se parlent pas : **la base est leur seul point de contact**.
 
@@ -142,13 +142,15 @@ flowchart TB
 │       ├── agrola.py           # Agrola : navigateur headless (calculateur fenaco)
 │       └── roy.py              # Roy Mazout : simple requête HTTP
 ├── shared/
-│   └── runwindow.py            # quand relever (intervalle, START_TIME/END_TIME, jours ouvrables), utilisé par les 2 images
+│   ├── runwindow.py            # quand relever (intervalle, START_TIME/END_TIME, jours ouvrables), utilisé par les 2 images
+│   └── alertdb.py              # tables des alertes e-mail, limites et choix permis (§ 8.6)
 └── dashboard/
     ├── Dockerfile
     ├── app.py                  # routes, requêtes SQL, choix de la langue, « Près de chez moi »
+    ├── alerts.py               # alertes e-mail : inscription, confirmation, gestion, désabonnement
     ├── i18n.py                 # tous les textes de l'interface, FR et EN côte à côte
-    ├── templates/              # base.html (cadre commun), index.html (prix), guide*.html (guide)
-    └── static/                 # dashboard.js, style.css, guide/ (illustrations du guide)
+    ├── templates/              # base.html (cadre commun), index.html (prix), guide*.html (guide), alerts/ (alertes)
+    └── static/                 # dashboard.js, alerts.js, style.css, guide/ (illustrations du guide)
 ```
 
 ---
@@ -284,6 +286,8 @@ desservi affiche « contactez-nous par téléphone » au lieu d'offres (zéro of
 
 Une table `offers`, **créée par le scraper au démarrage** (`CREATE TABLE IF NOT EXISTS` dans
 `scraper.py`). **Une ligne = une offre d'un vendeur, pour un NPA, une quantité et un instant.**
+La table `source_runs` garde l'état de chaque source à chaque relevé (pied de page). Les deux
+tables des alertes e-mail sont décrites au § 8.6.
 
 ```mermaid
 erDiagram
@@ -404,6 +408,83 @@ immédiatement la nouvelle version, sans vider de cache.
 - Graduations sur des heures et des jours ronds, heure de Zurich.
 - Chart.js vient de jsDelivr (version figée, contrôle d'intégrité SRI). Sans CDN, les tableaux
   restent utilisables.
+
+### 8.6 Alertes par e-mail
+
+> **État** : la partie site et base de données est en place ; **l'envoi des e-mails ne l'est pas
+> encore** (serveur SMTP et contenu des messages à venir). En attendant, le lien de confirmation
+> est seulement écrit dans le journal : `docker compose logs dashboard | grep confirmation`.
+> N'ouvrez pas la page au public avant que l'envoi fonctionne.
+
+Page **Alertes** (`/alerts`, lien dans la barre du haut et bouton **Créer une alerte** sous les
+filtres, qui reprend la localité, le produit et la quantité affichés). Le visiteur saisit son
+adresse, choisit **quoi surveiller** (localité, produit ou « tous les produits » = l'offre la moins
+chère, quantité) et coche **une ou plusieurs conditions** :
+
+| Condition                        | Réglage                                   | Colonnes                  |
+|----------------------------------|-------------------------------------------|---------------------------|
+| le prix passe sous un seuil      | CHF / 100 L, de 1 à 1000                  | `threshold_chf`           |
+| baisse d'au moins X %            | 0,1 à 50 %, par rapport à il y a 24 h, 7 ou 30 jours | `drop_pct`, `drop_days` |
+| nouveau plus bas                 | sur 15, 30, 60 ou 90 jours                | `low_days`                |
+
+**Pas de compte ni de mot de passe** : chaque adresse a un jeton secret, et les liens des e-mails
+(`/alerts/manage/<jeton>`, `/alerts/unsubscribe/<jeton>`) sont le seul accès.
+
+```mermaid
+flowchart TD
+    F["formulaire /alerts"] --> P["alerte en attente<br/>confirmed_at vide"]
+    P -- "e-mail de confirmation<br/>(à venir)" --> C["/alerts/confirm/&lt;jeton&gt;<br/>bouton Confirmer"]
+    P -- "pas confirmée en 7 jours" --> X["effacée, ainsi que l'adresse<br/>si elle n'a plus rien"]
+    C --> M["/alerts/manage/&lt;jeton&gt;<br/>liste, ajout, modification, suppression"]
+    M --> U["/alerts/unsubscribe/&lt;jeton&gt;<br/>efface l'adresse et toutes ses alertes"]
+```
+
+| Règle                                     | Pourquoi                                                                           |
+|-------------------------------------------|------------------------------------------------------------------------------------|
+| **Double opt-in** : rien n'est envoyé (sauf l'e-mail de confirmation) avant le clic | personne ne peut inscrire l'adresse de quelqu'un d'autre |
+| Confirmer et se désabonner demandent **un clic sur un bouton**, pas seulement l'ouverture du lien | les antivirus des messageries ouvrent tous les liens d'un e-mail |
+| Même réponse « Vérifiez votre boîte » que l'adresse soit nouvelle, connue ou au-delà des limites | le formulaire ne révèle pas qui est inscrit |
+| 20 alertes par adresse, dont 3 en attente au plus | limite les e-mails de confirmation qu'un tiers peut provoquer |
+| Champ piège invisible (`website`)         | les robots qui remplissent tout sont ignorés                                       |
+| `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `X-Robots-Tag: noindex` | le jeton ne fuit ni vers d'autres sites, ni dans un cache, ni dans un moteur de recherche |
+| `POST /alerts/unsubscribe/<jeton>` sans page intermédiaire | désabonnement en un clic depuis la messagerie (en-tête `List-Unsubscribe`, RFC 8058) |
+| Désabonnement = **suppression** de l'adresse | rien n'est gardé sans raison (nLPD)                                              |
+
+Les tables sont créées par le tableau de bord à la première visite d'une page d'alertes
+(`shared/alertdb.py`, `CREATE TABLE IF NOT EXISTS`) :
+
+```mermaid
+erDiagram
+    alert_subscribers ||--o{ price_alerts : "a"
+    alert_subscribers {
+        bigserial id PK
+        text email "unique, en minuscules"
+        text lang "langue des e-mails : fr, en"
+        text token "secret des liens gérer / se désabonner"
+        timestamptz created_at
+        timestamptz confirmed_at "première confirmation"
+    }
+    price_alerts {
+        bigserial id PK
+        bigint subscriber_id FK "supprimée avec l'adresse"
+        text postal_code
+        text locality
+        text product "Eco, Premium ; vide = tous"
+        integer quantity_l
+        numeric threshold_chf "seuil, CHF / 100 L"
+        numeric drop_pct "baisse en %"
+        smallint drop_days "1, 7 ou 30"
+        smallint low_days "15, 30, 60 ou 90"
+        text confirm_token "secret du lien de confirmation"
+        timestamptz confirmed_at "vide = en attente"
+    }
+```
+
+```sql
+-- Alertes actives, par localité et quantité
+SELECT postal_code, locality, quantity_l, count(*) FROM price_alerts
+WHERE confirmed_at IS NOT NULL GROUP BY 1, 2, 3 ORDER BY 1, 3;
+```
 
 ---
 

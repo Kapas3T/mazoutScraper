@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('alerts_title') }} · {{ t('site_title') }}{% endblock %}
+{% block body_class %}page-narrow{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <h1 class="hero-title">{{ t('alerts_title') }}</h1>
+  <p class="lead">{{ t('alerts_lead') }}</p>
+</header>
+
+{% if not choices %}
+  <section class="card empty-state"><p>{{ t('alerts_no_data') }}</p></section>
+{% else %}
+<form class="card alert-form" method="post" action="{{ url_for('alerts.create', lang=lang) }}" data-alert-form>
+  {% if form.errors %}<p class="notice notice-warn" role="alert"><span aria-hidden="true">⚠</span> {{ t('alert_err_summary') }}</p>{% endif %}
+
+  <label class="field alert-email">
+    <span class="field-label">{{ t('alert_email') }}</span>
+    <input type="email" name="email" value="{{ email }}" required maxlength="254" autocomplete="email"
+           placeholder="{{ t('alert_email_ph') }}" {% if form.errors.email %}aria-invalid="true" aria-describedby="err-email"{% endif %}>
+  </label>
+  {% if form.errors.email %}<p class="field-error" id="err-email">{{ form.errors.email }}</p>{% endif %}
+
+  {% include "alerts/_fields.html" %}
+
+  {#- Left empty by people, filled in by bots that complete every field. -#}
+  <div class="hp" aria-hidden="true">
+    <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ t('alert_submit') }}</button>
+    <p class="muted">{{ t('alert_how') }}</p>
+  </div>
+  <p class="fineprint">{{ t('alert_privacy') }}</p>
+</form>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}<script src="{{ asset('alerts.js') }}"></script>{% endblock %}

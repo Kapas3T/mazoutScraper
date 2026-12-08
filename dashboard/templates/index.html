@@ -68,6 +68,11 @@
           </div>
         </fieldset>
         <noscript><button type="submit" class="apply-btn">{{ t('apply') }}</button></noscript>
+        <a class="alert-link" title="{{ t('alert_cta_title') }}"
+           href="{{ url_for('alerts.new', location=location.key, product=product, quantity=quantity, lang=lang) }}">
+          <svg class="icon" width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2 2 0 0 0 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.1-1.6-5.6-4.5-6.3V4a1.5 1.5 0 0 0-3 0v.7C7.6 5.4 6 7.9 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+          {{ t('alert_cta') }}
+        </a>
       </div>
     </form>
 

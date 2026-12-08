@@ -1,9 +1,11 @@
-"""Small read-only dashboard over the prices recorded by the scraper."""
+"""Small dashboard over the prices recorded by the scraper, and the sign-up pages of the email alerts
+(alerts.py: the only part that writes to the database)."""
 
 from __future__ import annotations
 
 import csv
 import hashlib
+import logging
 import math
 import os
 import re
@@ -18,6 +20,7 @@ from flask import Flask, g, redirect, render_template, request, url_for
 from markupsafe import escape
 from psycopg.rows import dict_row
 
+from alerts import bp as alerts_bp
 from i18n import DEFAULT_LANG, JS_KEYS, JS_LOCALE, LANGS, MONTHS, t as translate
 
 try:
@@ -57,6 +60,12 @@ app = Flask(__name__)
 # Static files are linked with a content hash (?v=…), so browsers and Cloudflare may keep them a year:
 # a changed file gets a new URL and is fetched again at once.
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 365 * 24 * 3600
+# Under gunicorn, log through its handlers and level (info by default), so app.logger.info shows up
+# in "docker compose logs dashboard".
+if (gunicorn_log := logging.getLogger("gunicorn.error")).handlers:
+    app.logger.handlers = gunicorn_log.handlers
+    app.logger.setLevel(gunicorn_log.level)
+app.register_blueprint(alerts_bp)
 
 
 # --------------------------------------------------------------------------- build info (page footer)

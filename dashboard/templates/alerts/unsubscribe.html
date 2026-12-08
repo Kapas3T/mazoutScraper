@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}{{ t('alert_unsub_title') }} · {{ t('site_title') }}{% endblock %}
+{% block body_class %}page-narrow{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <h1 class="hero-title">{{ t('alert_unsub_title') }}</h1>
+</header>
+
+<section class="card">
+  <p>{{ t('alert_unsub_text', email=subscriber.email) }}</p>
+  {#- A button, not the link itself: mail scanners open every link, and must not unsubscribe the reader. -#}
+  <form method="post" action="{{ url_for('alerts.unsubscribe_post', token=subscriber.token, lang=lang) }}" class="form-actions">
+    <button type="submit" class="btn btn-danger">{{ t('alert_unsub_button') }}</button>
+    {% if subscriber.confirmed_at %}<a class="btn" href="{{ url_for('alerts.manage', token=subscriber.token, lang=lang) }}">{{ t('cancel') }}</a>{% endif %}
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% import "alerts/_summary.html" as alert_ui with context %}
+
+{% block title %}{{ t('alert_manage_title') }} · {{ t('site_title') }}{% endblock %}
+{% block body_class %}page-narrow{% endblock %}
+
+{% block content %}
+<header class="hero">
+  <h1 class="hero-title">{{ t('alert_manage_title') }}</h1>
+  <p class="lead">{{ t('alert_manage_lead', email=subscriber.email) }}</p>
+  {% if done %}<p class="notice notice-ok" role="status"><span aria-hidden="true">✓</span> {{ t('alert_done_' ~ done) }}</p>{% endif %}
+</header>
+
+<section class="card">
+  {% if alerts %}
+  <ul class="alert-list">
+    {% for a in alerts %}
+    <li class="alert-item">
+      <div class="alert-body">{{ alert_ui.summary(a) }}</div>
+      <div class="alert-actions">
+        <a class="btn" href="{{ url_for('alerts.edit', token=subscriber.token, alert_id=a.id, lang=lang) }}">{{ t('alert_edit') }}</a>
+        <form method="post" action="{{ url_for('alerts.delete', token=subscriber.token, alert_id=a.id, lang=lang) }}" data-confirm-delete>
+          <button type="submit" class="btn btn-quiet">{{ t('alert_delete') }}</button>
+        </form>
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+    <p class="muted">{{ t('alert_manage_none') }}</p>
+  {% endif %}
+</section>
+
+{% if choices %}
+<form class="card alert-form" method="post" action="{{ url_for('alerts.add', token=subscriber.token, lang=lang) }}" data-alert-form>
+  <div class="card-head"><h2>{{ t('alert_manage_add') }}</h2></div>
+  {% if form.errors %}<p class="notice notice-warn" role="alert"><span aria-hidden="true">⚠</span> {{ t('alert_err_summary') }}</p>{% endif %}
+  {% include "alerts/_fields.html" %}
+  <div class="form-actions">
+    <button type="submit" class="btn btn-primary">{{ t('alert_add') }}</button>
+  </div>
+</form>
+{% endif %}
+
+<section class="card">
+  <div class="card-head">
+    <h2>{{ t('alert_stop_title') }}</h2>
+    <p class="sub">{{ t('alert_stop_text') }}</p>
+  </div>
+  <a class="btn btn-quiet" href="{{ url_for('alerts.unsubscribe', token=subscriber.token, lang=lang) }}">{{ t('alert_unsub_title') }}</a>
+</section>
+{% endblock %}
+
+{% block scripts %}<script src="{{ asset('alerts.js') }}"></script>{% endblock %}

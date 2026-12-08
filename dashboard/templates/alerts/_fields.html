@@ -1,0 +1,77 @@
+{#- The fields of one alert: what to watch, and the rules. Shared by the sign-up, add and edit forms.
+    Expects form (alerts.AlertForm), choices (alerts.load_choices), drop_days, low_days, any_product. -#}
+{%- macro period(days) %}{{ t('days_1') if days == 1 else t('days_n', n=days) }}{% endmacro -%}
+{%- macro error(name) %}{% if form.errors[name] %}<p class="field-error" id="err-{{ name }}">{{ form.errors[name] }}</p>{% endif %}{% endmacro -%}
+
+<fieldset class="alert-group">
+  <legend class="field-label">{{ t('alert_watch') }}</legend>
+  <div class="filter-row alert-target">
+    <label class="field">
+      <span class="field-label">{{ t('alert_location') }}</span>
+      <select name="location" data-price-key>
+        {% for loc in choices.locations %}<option value="{{ loc.key }}" {% if loc.key == form.location %}selected{% endif %}>{{ loc.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">{{ t('product') }}</span>
+      <select name="product" data-price-key>
+        <option value="{{ any_product }}" {% if form.product == any_product %}selected{% endif %}>{{ t('all_products') }}</option>
+        {% for p in choices.products %}<option value="{{ p }}" {% if p == form.product %}selected{% endif %}>{{ p }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">
+      <span class="field-label">{{ t('quantity') }}</span>
+      <select name="quantity" data-price-key>
+        {% for q in choices.quantities %}<option value="{{ q }}" {% if q|string == form.quantity %}selected{% endif %}>{{ q }} L</option>{% endfor %}
+      </select>
+    </label>
+  </div>
+  {{ error('target') }}
+</fieldset>
+
+<fieldset class="alert-group rules" {% if form.errors.rules %}aria-describedby="err-rules"{% endif %}>
+  <legend class="field-label">{{ t('alert_when') }}</legend>
+  <p class="muted">{{ t('alert_rules_hint') }}</p>
+
+  {%- set price_key = form.location ~ '|' ~ form.product ~ '|' ~ form.quantity %}
+  <div class="rule{% if form.errors.threshold %} has-error{% endif %}">
+    <label class="rule-check"><input type="checkbox" name="threshold_on" value="1" {% if form.threshold_on %}checked{% endif %}> {{ t('rule_threshold') }}</label>
+    <span class="rule-params">
+      <input type="text" name="threshold" value="{{ form.threshold }}" inputmode="decimal" size="7" maxlength="8" autocomplete="off"
+             placeholder="{{ '%.2f'|format(choices.prices[price_key]) if price_key in choices.prices else '95.00' }}"
+             aria-label="{{ t('rule_threshold_aria') }}" {% if form.errors.threshold %}aria-invalid="true" aria-describedby="err-threshold"{% endif %}>
+      <span>CHF / 100 L</span>
+    </span>
+    <p class="rule-hint" id="price-hint" aria-live="polite">{% if price_key in choices.prices %}{{ t('js_alert_price_now', price=choices.prices[price_key]|chf) }}{% endif %}</p>
+    {{ error('threshold') }}
+  </div>
+
+  <div class="rule{% if form.errors.drop %} has-error{% endif %}">
+    <label class="rule-check"><input type="checkbox" name="drop_on" value="1" {% if form.drop_on %}checked{% endif %}> {{ t('rule_drop') }}</label>
+    <span class="rule-params">
+      <input type="text" name="drop_pct" value="{{ form.drop_pct }}" inputmode="decimal" size="4" maxlength="5" autocomplete="off" placeholder="3"
+             aria-label="{{ t('rule_drop_aria') }}" {% if form.errors.drop %}aria-invalid="true" aria-describedby="err-drop"{% endif %}>
+      <span>{{ t('rule_drop_within') }}</span>
+      <select name="drop_days" aria-label="{{ t('rule_period_aria') }}">
+        {% for d in drop_days %}<option value="{{ d }}" {% if d|string == form.drop_days %}selected{% endif %}>{{ period(d) }}</option>{% endfor %}
+      </select>
+    </span>
+    <p class="rule-hint">{{ t('rule_drop_hint') }}</p>
+    {{ error('drop') }}
+  </div>
+
+  <div class="rule{% if form.errors.low %} has-error{% endif %}">
+    <label class="rule-check"><input type="checkbox" name="low_on" value="1" {% if form.low_on %}checked{% endif %}> {{ t('rule_low') }}</label>
+    <span class="rule-params">
+      <select name="low_days" aria-label="{{ t('rule_period_aria') }}" {% if form.errors.low %}aria-invalid="true" aria-describedby="err-low"{% endif %}>
+        {% for d in low_days %}<option value="{{ d }}" {% if d|string == form.low_days %}selected{% endif %}>{{ period(d) }}</option>{% endfor %}
+      </select>
+    </span>
+    <p class="rule-hint">{{ t('rule_low_hint') }}</p>
+    {{ error('low') }}
+  </div>
+  {{ error('rules') }}
+</fieldset>
+{{ error('limit') }}
+
+<script id="alert-prices" type="application/json">{{ choices.prices|tojson }}</script>

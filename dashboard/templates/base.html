@@ -16,6 +16,7 @@
     </a>
     <nav class="appnav" aria-label="{{ t('navigation') }}">
       <a href="{{ url_for('index', lang=lang) }}" {% if request.endpoint == 'index' %}class="active" aria-current="page"{% endif %}>{{ t('nav_prices') }}</a>
+      <a href="{{ url_for('alerts.new', lang=lang) }}" {% if request.blueprint == 'alerts' %}class="active" aria-current="page"{% endif %}>{{ t('nav_alerts') }}</a>
       <a href="{{ url_for('guide', lang=lang) }}" {% if request.endpoint == 'guide' %}class="active" aria-current="page"{% endif %}>{{ t('guide_link') }}</a>
     </nav>
     <div class="lang-switch" role="group" aria-label="{{ t('language') }}">
